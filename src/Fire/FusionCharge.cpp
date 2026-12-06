@@ -20,17 +20,47 @@ extern "C" __declspec(dllimport) unsigned long long __stdcall GetTickCount64();
 
 namespace
 {
-    constexpr float MillisecondsToSeconds = 0.001f;
+    constexpr float         MillisecondsToSeconds = 0.001f;
+    constexpr std::uint64_t FireClipTimeoutMilliseconds = 3000;
 
     constexpr std::array SightedCancelEvents{ "attackReleaseCharge"sv, "rifleSightedStart"sv };
     constexpr std::array ReadyCancelEvents{ "attackInterrupt"sv, "rifleSightedEnd"sv };
     constexpr std::array SwallowedEvents{ "attackReleaseChargingHold"sv, "attackRelease"sv };
 
+    struct FireClip
+    {
+        const void*   Source{ nullptr };
+        std::uint64_t EnteredAt{ 0 };
+        bool          Playing{ false };
+        bool          ChargeWindow{ false };
+    };
+
+    std::mutex              ClipLock;
+    std::array<FireClip, 2> Clips{};
+
     std::atomic<bool> ChargeAccepted{ false };
     std::atomic<bool> SwallowRelease{ false };
+    std::atomic<bool> PressDeferred{ false };
     bool              AutoFired{ false };
     bool              Restarting{ false };
     bool              QueuedByUs{ false };
+
+    [[nodiscard]] bool TagIs(const RE::BSFixedString& Tag, std::string_view Name)
+    {
+        const std::string_view Text{ Tag.c_str() ? Tag.c_str() : "" };
+
+        return Text.size() == Name.size() && _strnicmp(Text.data(), Name.data(), Text.size()) == 0;
+    }
+
+    [[nodiscard]] bool BeforeChargeWindow()
+    {
+        const auto             Now = GetTickCount64();
+        const std::scoped_lock Guard{ ClipLock };
+
+        return std::ranges::any_of(Clips, [&](const FireClip& Clip) {
+            return Clip.Playing && !Clip.ChargeWindow && Now - Clip.EnteredAt < FireClipTimeoutMilliseconds;
+        });
+    }
 
     void DropOwnQueue(RE::AttackBlockHandler& Handler)
     {
@@ -41,13 +71,6 @@ namespace
 
         if (Settings::VerboseLog())
             REX::INFO("Fusion charge: trigger released before the weapon took the next charge, queued attack dropped");
-    }
-
-    [[nodiscard]] bool TagIs(const RE::BSFixedString& Tag, std::string_view Name)
-    {
-        const std::string_view Text{ Tag.c_str() };
-
-        return Text.size() == Name.size() && _strnicmp(Text.data(), Name.data(), Text.size()) == 0;
     }
 
     [[nodiscard]] bool Charging(const RE::AttackBlockHandler& Handler)
@@ -127,13 +150,20 @@ namespace
             return;
         }
 
-        if (Trigger.Ready && !Trigger.Empty && !Handler.rightAttackQueued)
+        const bool Deferred = PressDeferred.load();
+
+        if ((Deferred || Settings::SemiAutoHold()) && Trigger.Ready && !Trigger.Empty && !Handler.rightAttackQueued && !BeforeChargeWindow())
         {
             Handler.rightAttackQueued = true;
             QueuedByUs = true;
 
             if (!Restarting && Settings::VerboseLog())
-                REX::INFO("Fusion charge: trigger still held, charging again as soon as the weapon allows");
+            {
+                if (Deferred)
+                    REX::INFO("Fusion charge: the shot reached its charge window, charging the press made during it");
+                else
+                    REX::INFO("Fusion charge: trigger still held, charging again as soon as the weapon allows (hold to fire semi-automatic)");
+            }
 
             Restarting = true;
         }
@@ -145,6 +175,7 @@ namespace
     {
         Restarting = false;
         DropOwnQueue(Handler);
+        const bool Deferred = PressDeferred.exchange(false);
 
         if (Charging(Handler))
         {
@@ -155,26 +186,30 @@ namespace
             if (Seconds >= Trigger.FullPowerSeconds)
             {
                 Forward(&Handler, &Event);
+                PressDeferred = false;
                 return;
             }
 
             ForwardSwallowed(Handler, Event, Forward);
+            PressDeferred = false;
             Cancel(RE::PlayerCharacter::GetSingleton(), Seconds / Trigger.FullPowerSeconds);
             return;
         }
 
-        if (AutoFired)
+        if (AutoFired || Deferred)
         {
-            AutoFired = false;
             ForwardSwallowed(Handler, Event, Forward);
+            PressDeferred = false;
 
             if (Settings::VerboseLog())
-                REX::INFO("Fusion charge: trigger released after an automatic shot, release kept from the graph");
+                REX::INFO("Fusion charge: trigger released {}, release kept from the graph", AutoFired ? "after an automatic shot" : "before the shot reached its charge window");
 
+            AutoFired = false;
             return;
         }
 
         Forward(&Handler, &Event);
+        PressDeferred = false;
     }
 }
 
@@ -187,6 +222,7 @@ namespace FusionCharge
             AutoFired = false;
             Restarting = false;
             QueuedByUs = false;
+            PressDeferred = false;
             Forward(&Handler, &Event);
             return;
         }
@@ -199,6 +235,14 @@ namespace FusionCharge
 
     bool Refuse(const RE::BSFixedString& Event)
     {
+        if (TagIs(Event, "attackStartChargingHold"sv) && Settings::FusionCharge() && BeforeChargeWindow())
+        {
+            if (!PressDeferred.exchange(true) && Settings::VerboseLog())
+                REX::INFO("Fusion charge: attackStartChargingHold before the shot's charge window, kept until it opens");
+
+            return true;
+        }
+
         if (!SwallowRelease.load())
             return false;
 
@@ -214,15 +258,63 @@ namespace FusionCharge
     void OnEventSent(const RE::BSFixedString& Event, bool Accepted)
     {
         if (Accepted && TagIs(Event, "attackStartChargingHold"sv))
+        {
             ChargeAccepted = true;
+            PressDeferred = false;
+        }
+    }
+
+    void OnAnimationEvent(const RE::BSAnimationGraphEvent& Event, const void* Source)
+    {
+        if (!Source)
+            return;
+
+        const bool AttackState = TagIs(Event.tag, "attackState"sv);
+        const bool Enter = AttackState && TagIs(Event.payload, "Enter"sv);
+        const bool Exit = AttackState && TagIs(Event.payload, "Exit"sv);
+        const bool Window = TagIs(Event.tag, "initiateStartCharge"sv);
+
+        if (!Enter && !Exit && !Window)
+            return;
+
+        const std::scoped_lock Guard{ ClipLock };
+        auto                   Clip = std::ranges::find(Clips, Source, &FireClip::Source);
+
+        if (Clip == Clips.end())
+        {
+            if (!Enter)
+                return;
+
+            Clip = Clips[0].EnteredAt <= Clips[1].EnteredAt ? Clips.begin() : Clips.begin() + 1;
+            Clip->Source = Source;
+        }
+
+        if (Enter)
+        {
+            Clip->EnteredAt = GetTickCount64();
+            Clip->Playing = true;
+            Clip->ChargeWindow = false;
+        }
+        else if (Exit)
+        {
+            Clip->Playing = false;
+        }
+        else
+        {
+            Clip->ChargeWindow = true;
+        }
     }
 
     void Reset()
     {
         ChargeAccepted = false;
         SwallowRelease = false;
+        PressDeferred = false;
         AutoFired = false;
         Restarting = false;
         QueuedByUs = false;
+
+        const std::scoped_lock Guard{ ClipLock };
+        Clips = {};
     }
 }

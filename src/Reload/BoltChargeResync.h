@@ -26,5 +26,5 @@ namespace BoltChargeResync
 
     void OnAnimationEvent(const RE::BSFixedString& Tag);
 
-    void Tick(RE::PlayerCharacter* Player);
+    void Tick(RE::PlayerCharacter* Player, float Delta);
 }

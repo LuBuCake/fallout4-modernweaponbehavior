@@ -26,6 +26,11 @@ namespace
 
     constexpr REL::ID ActorUpdateID{ 534717, 2229751 };
     constexpr REL::ID UpdateSprintingID{ 385539, 2230498 };
+    constexpr REL::ID RegenRateID{ 301180, 2230977 };
+    constexpr REL::ID SetRegenDelayID{ 1224786, 2232004 };
+    constexpr REL::ID RegenDelayID{ 14813, 2232002 };
+
+    constexpr float LowActionPointsFloor = 5.0f;
 
     constexpr std::size_t  ActorUpdateScanSize = 0x400;
     constexpr std::uint8_t CallOpcode = 0xE8;
@@ -45,6 +50,8 @@ namespace
     constexpr std::size_t MaxDiagnosticClips = 24;
 
     std::atomic<bool> Running{ false };
+    bool              DrainUndone{ false };
+    float             RegenWait{ 0.0f };
     std::atomic<bool> OwnLoop{ false };
     std::atomic<bool> InThirdPerson{ false };
     RE::BSFixedString PendingEvent;
@@ -253,12 +260,88 @@ namespace
 
     struct UpdateSprinting
     {
+        static void GiveBackDrain(RE::Actor* This, RE::ActorValueInfo& Points)
+        {
+            const float Before = This->GetActorValue(Points);
+
+            if (Before > 0.0f && Before < LowActionPointsFloor)
+                This->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, Points, LowActionPointsFloor);
+
+            Original(This);
+
+            const float Back = Before - This->GetActorValue(Points);
+
+            if (Back != 0.0f)
+                This->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, Points, Back);
+        }
+
+        static void SprintWithoutDrain(RE::Actor* This, RE::ActorValueInfo& Points)
+        {
+            using RegenRateSignature = float(RE::Actor*, RE::ActorValueInfo*);
+            using RegenDelaySignature = float(RE::AIProcess*, RE::ActorValueInfo*);
+            static REL::Relocation<RegenRateSignature>  RegenRate{ RegenRateID };
+            static REL::Relocation<RegenDelaySignature> RegenDelay{ RegenDelayID };
+            static REL::Relocation<float*>              FrameDelta{ RE::ID::BSTimer::QGameDeltaTime };
+
+            const float Delta = *FrameDelta;
+
+            if (!std::exchange(DrainUndone, true))
+            {
+                RegenWait = This->currentProcess ? RegenDelay(This->currentProcess, &Points) : 0.0f;
+
+                if (Settings::VerboseLog())
+                    REX::INFO("Tactical sprint: normal sprint without drain, regen in {:.2f} s", RegenWait);
+            }
+            else
+                RegenWait = (std::max)(0.0f, RegenWait - Delta);
+
+            GiveBackDrain(This, Points);
+
+            if (RegenWait > 0.0f)
+                return;
+
+            const float Regen = RegenRate(This, &Points) * Settings::TacticalSprintRegen() * Delta;
+
+            if (Regen > 0.0f)
+                This->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, Points, Regen);
+        }
+
+        static void HandBackRegenDelay(RE::Actor* This, RE::ActorValueInfo& Points)
+        {
+            if (!std::exchange(DrainUndone, false) || !This->currentProcess)
+                return;
+
+            using SetRegenDelaySignature = void(RE::AIProcess*, RE::ActorValueInfo*, float);
+            static REL::Relocation<SetRegenDelaySignature> SetRegenDelay{ SetRegenDelayID };
+            SetRegenDelay(This->currentProcess, &Points, RegenWait);
+
+            if (Settings::VerboseLog())
+                REX::INFO("Tactical sprint: normal sprint over, regen delay back to the game ({:.2f} s)", RegenWait);
+        }
+
         static void Thunk(RE::Actor* This)
         {
             const auto Player = RE::PlayerCharacter::GetSingleton();
             const auto Values = RE::ActorValue::GetSingleton();
 
-            if (!Running || !This || This != Player || !Values)
+            if (!This || This != Player || !Values)
+            {
+                Original(This);
+                return;
+            }
+
+            const bool OnlyTactical = Settings::TacticalSprint() && Settings::TacticalSprintOnlyDrains() && !Running && Sprinting(Player);
+
+            if (OnlyTactical && Values->actionPoints)
+            {
+                SprintWithoutDrain(This, *Values->actionPoints);
+                return;
+            }
+
+            if (Values->actionPoints)
+                HandBackRegenDelay(This, *Values->actionPoints);
+
+            if (!Running)
             {
                 Original(This);
                 return;

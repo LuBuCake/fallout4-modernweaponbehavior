@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <functional>
+
 namespace WeaponConfig
 {
     enum class Feature
@@ -111,7 +113,133 @@ namespace WeaponConfig
         float                   Blend{ 0.0f };
     };
 
+    namespace AnimationGraph
+    {
+        inline constexpr std::uint8_t PlayerFirstPerson = 1 << 0;
+        inline constexpr std::uint8_t PlayerThirdPerson = 1 << 1;
+        inline constexpr std::uint8_t PowerArmorFirstPerson = 1 << 2;
+        inline constexpr std::uint8_t PowerArmorThirdPerson = 1 << 3;
+        inline constexpr std::uint8_t All = PlayerFirstPerson | PlayerThirdPerson | PowerArmorFirstPerson | PowerArmorThirdPerson;
+
+        [[nodiscard]] std::uint8_t OfFile(std::string_view Path);
+    }
+
+    struct AnimationVariant
+    {
+        std::string   File;
+        std::uint32_t Weight{ 1 };
+    };
+
+    struct Comparison
+    {
+        enum class Kind : std::uint8_t
+        {
+            Less,
+            LessOrEqual,
+            Equal,
+            GreaterOrEqual,
+            Greater,
+        };
+
+        Kind   Operator{ Kind::Equal };
+        double Value{ 0.0 };
+    };
+
+    [[nodiscard]] bool Compare(double Value, const std::vector<Comparison>& Checks);
+
+    namespace MovementDirection
+    {
+        inline constexpr std::uint8_t Forward = 1 << 0;
+        inline constexpr std::uint8_t Backward = 1 << 1;
+        inline constexpr std::uint8_t Left = 1 << 2;
+        inline constexpr std::uint8_t Right = 1 << 3;
+    }
+
+    enum class GraphVariableType : std::uint8_t
+    {
+        Bool,
+        Int,
+        Float,
+    };
+
+    struct GraphVariableCheck
+    {
+        RE::BSFixedString       Name;
+        GraphVariableType       Type{ GraphVariableType::Float };
+        std::optional<bool>     IsTrue;
+        std::vector<Comparison> Checks;
+    };
+
+    struct ActorValueCheck
+    {
+        const RE::ActorValueInfo* Value{ nullptr };
+        std::vector<Comparison>   Checks;
+    };
+
+    struct PerkCheck
+    {
+        const RE::BGSPerk* Perk{ nullptr };
+        std::uint8_t       MinimumRank{ 1 };
+    };
+
+    struct AnimationConditions
+    {
+        std::vector<const RE::BGSKeyword*>     WeaponKeywords;
+        std::vector<const RE::BGSKeyword*>     NotWeaponKeywords;
+        std::vector<const RE::BGSKeyword*>     ActorKeywords;
+        std::vector<const RE::BGSKeyword*>     NotActorKeywords;
+        std::vector<Comparison>                LoadedAmmo;
+        std::vector<Comparison>                MagazinePercent;
+        std::vector<Comparison>                ReserveAmmo;
+        std::vector<const RE::TESAmmo*>        AmmoTypes;
+        std::optional<bool>                    Automatic;
+        std::optional<bool>                    Aiming;
+        std::optional<bool>                    Sprinting;
+        std::optional<bool>                    TacticalSprinting;
+        std::optional<bool>                    Sliding;
+        std::optional<bool>                    Sneaking;
+        std::optional<bool>                    Moving;
+        std::optional<bool>                    Jumping;
+        std::optional<bool>                    Swimming;
+        std::optional<bool>                    InCombat;
+        std::uint8_t                           Directions{ 0 };
+        std::vector<PerkCheck>                 Perks;
+        std::vector<const RE::EffectSetting*>  MagicEffects;
+        std::vector<ActorValueCheck>           ActorValues;
+        std::vector<GraphVariableCheck>        GraphVariables;
+        std::vector<const RE::TESForm*>        ConditionForms;
+        std::vector<AnimationConditions>       AnyOf;
+        std::vector<AnimationConditions>       NoneOf;
+    };
+
+    struct AnimationRule
+    {
+        std::string                   Clip;
+        std::vector<AnimationVariant> Variants;
+        bool                          Sequential{ false };
+        bool                          PickAgainEachLoop{ false };
+        bool                          RecheckWhilePlaying{ false };
+        std::optional<float>          BlendSeconds;
+        AnimationConditions           When;
+        std::optional<float>          Chance;
+        std::uint8_t                  Graphs{ AnimationGraph::All };
+        std::string                   Where;
+    };
+
+    [[nodiscard]] const RE::TESCondition* ConditionsOf(const RE::TESForm* Form);
+
     void Load();
+
+    [[nodiscard]] const std::vector<AnimationRule>& AnimationRules();
+
+    [[nodiscard]] const std::vector<std::string>& SkippedAnimationRules();
+
+    [[nodiscard]] std::string AnimationRuleTarget(std::size_t Rule);
+
+    [[nodiscard]] std::vector<std::size_t> AnimationRulesFor(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance);
+
+    [[nodiscard]] const AnimationRule* FindAnimationRule(std::string_view Clip, RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance,
+        const std::function<bool(const AnimationRule&)>& Accept);
 
     [[nodiscard]] RE::TESForm* LookupPluginForm(std::string_view Plugin, std::uint32_t FormID);
 

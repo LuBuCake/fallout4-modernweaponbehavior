@@ -19,133 +19,146 @@
 
 namespace
 {
-    REX::TIniSetting<bool> VerboseLogSetting{ "General", "bVerboseLog", false };
-    REX::TIniSetting<bool> BulletInChamberSetting{ "BulletInChamber", "bEnabled", false };
-    REX::TIniSetting<bool> BulletInChamberTacticalOnlySetting{ "BulletInChamber", "bTacticalReloadOnly", false };
-    REX::TIniSetting<bool> DropUnspentAmmoSetting{ "DropUnspentAmmo", "bEnabled", false };
-    REX::TIniSetting<bool> ManualReloadSetting{ "ManualReload", "bEnabled", false };
-    REX::TIniSetting<bool> SlideLockSetting{ "SlideLock", "bEnabled", true };
-    REX::TIniSetting<bool> FireModeSwitchSetting{ "FireModeSwitch", "bEnabled", true };
-    REX::TIniSetting<bool> FireModeEveryGunSetting{ "FireModeSwitch", "bEveryGun", false };
-    REX::TIniSetting<bool> WeaponHUDSetting{ "WeaponHUD", "bEnabled", true };
-    REX::TIniSetting<bool> AmmoCheckEveryGunSetting{ "AmmoCheck", "bEveryGun", false };
-    REX::TIniSetting<bool> ThirdPersonSprintFOVSetting{ "ThirdPersonSprintFOV", "bEnabled", true };
-    REX::TIniSetting<bool> AimWobbleVanillaScopesSetting{ "AimWobble", "bVanillaScopes", true };
-    REX::TIniSetting<bool> AimWobble3DScopesSetting{ "AimWobble", "b3DScopes", true };
-    REX::TIniSetting<bool> AimWobbleNoScopeSetting{ "AimWobble", "bNoScope", false };
-    REX::TIniSetting<bool> HoldBlockSetting{ "HoldBlock", "bEnabled", false };
-    REX::TIniSetting<bool> FireWhileSprintingSetting{ "FireWhileSprinting", "bEnabled", false };
-    REX::TIniSetting<bool> FusionChargeSetting{ "FusionCharge", "bEnabled", false };
-    REX::TIniSetting<bool> SemiAutoHoldSetting{ "SemiAutoHold", "bEnabled", false };
-    REX::TIniSetting<bool> SightedFireJiggleSetting{ "SightedFireJiggle", "bEnabled", true };
-    REX::TIniSetting<bool> FullEquipOnSwitchSetting{ "FullEquipOnSwitch", "bEnabled", false };
-    REX::TIniSetting<bool> TacticalSprintSetting{ "TacticalSprint", "bEnabled", false };
-    REX::TIniSetting<bool> SlideSetting{ "Slide", "bEnabled", false };
+    using Settings::Option;
 
-    REX::TIniSetting<float> TacticalSprintSpeedSetting{ "TacticalSprint", "fSpeedMult", 1.3f };
-    REX::TIniSetting<float> TacticalSprintActionPointsSetting{ "TacticalSprint", "fActionPointsMult", 1.3f };
-    REX::TIniSetting<float> TacticalSprintAnimationSetting{ "TacticalSprint", "fAnimationSpeedMult", 1.25f };
-    REX::TIniSetting<float> SlideDurationSetting{ "Slide", "fDuration", 0.6f };
-    REX::TIniSetting<float> SlideCommittedTimeSetting{ "Slide", "fCommittedTime", 0.05f };
-    REX::TIniSetting<float> SlideSpeedSetting{ "Slide", "fSpeedMult", 1.25f };
+    struct Entry
+    {
+        const char* Section;
+        const char* Key;
+        bool        Toggle;
+        float       Fallback;
+        float       Minimum;
+        float       Maximum;
+    };
 
-    constexpr float MinimumMult = 1.0f;
-    constexpr float MaximumMult = 3.0f;
-    constexpr float MinimumSlideDuration = 0.1f;
-    constexpr float MaximumSlideDuration = 2.0f;
+    constexpr std::size_t OptionCount = static_cast<std::size_t>(Option::Count);
+
+    constexpr std::array<Entry, OptionCount> Entries{ {
+        { "General", "bVerboseLog", true, 0.0f, 0.0f, 1.0f },
+        { "BulletInChamber", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "BulletInChamber", "bTacticalReloadOnly", true, 0.0f, 0.0f, 1.0f },
+        { "DropUnspentAmmo", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "ManualReload", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "SlideLock", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "FireModeSwitch", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "FireModeSwitch", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
+        { "WeaponHUD", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "AmmoCheck", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
+        { "ThirdPersonSprintFOV", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "AimWobble", "bVanillaScopes", true, 1.0f, 0.0f, 1.0f },
+        { "AimWobble", "b3DScopes", true, 1.0f, 0.0f, 1.0f },
+        { "AimWobble", "bNoScope", true, 0.0f, 0.0f, 1.0f },
+        { "HoldBlock", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "FireWhileSprinting", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "FusionCharge", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "SemiAutoHold", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "SightedFireJiggle", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "FullEquipOnSwitch", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "TacticalSprint", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "Slide", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "TacticalSprint", "fSpeedMult", false, 1.3f, 1.0f, 3.0f },
+        { "TacticalSprint", "fActionPointsMult", false, 1.3f, 1.0f, 3.0f },
+        { "TacticalSprint", "fAnimationSpeedMult", false, 1.25f, 1.0f, 3.0f },
+        { "Slide", "fDuration", false, 0.6f, 0.1f, 2.0f },
+        { "Slide", "fCommittedTime", false, 0.05f, 0.0f, 2.0f },
+        { "Slide", "fSpeedMult", false, 1.25f, 1.0f, 3.0f },
+        { "Slide", "fSlopeSpeedMult", false, 1.25f, 1.0f, 3.0f },
+        { "Slide", "fUphillGrace", false, 0.5f, 0.0f, 1.0f },
+        { "Slide", "fSteerResistance", false, 0.5f, 0.0f, 1.0f },
+        { "TacticalSprint", "bOnlyTacticalDrains", true, 0.0f, 0.0f, 1.0f },
+        { "TacticalSprint", "fSprintRegenMult", false, 0.33f, 0.0f, 1.0f },
+        { "AimWobble", "fHoldBreathRecenterTime", false, 0.25f, 0.0f, 0.5f },
+    } };
+
+    constexpr float SameValue = 0.0001f;
 
     constexpr auto BaseFile = "Data/F4SE/Plugins/MWB.ini";
     constexpr auto CustomFile = "Data/F4SE/Plugins/MWB_Custom.ini";
     constexpr auto McmFile = "Data/MCM/Settings/ModernWeaponBehavior.ini";
 
-    struct McmBool
+    std::array<float, OptionCount>              Defaults{};
+    std::array<std::atomic<float>, OptionCount> Values{};
+    bool                                        FireModeSwitchAtStartup{ true };
+    std::mutex                                  SaveLock;
+
+    [[nodiscard]] std::size_t IndexOf(Option Which)
     {
-        const char*             Section;
-        const char*             Key;
-        REX::TIniSetting<bool>* Setting;
-    };
+        return std::min(static_cast<std::size_t>(Which), OptionCount - 1);
+    }
 
-    const std::array McmBools
+    [[nodiscard]] float Fit(std::size_t Index, float Value)
     {
-        McmBool{ "General", "bVerboseLog", &VerboseLogSetting },
-        McmBool{ "BulletInChamber", "bEnabled", &BulletInChamberSetting },
-        McmBool{ "BulletInChamber", "bTacticalReloadOnly", &BulletInChamberTacticalOnlySetting },
-        McmBool{ "DropUnspentAmmo", "bEnabled", &DropUnspentAmmoSetting },
-        McmBool{ "ManualReload", "bEnabled", &ManualReloadSetting },
-        McmBool{ "SlideLock", "bEnabled", &SlideLockSetting },
-        McmBool{ "FireModeSwitch", "bEnabled", &FireModeSwitchSetting },
-        McmBool{ "FireModeSwitch", "bEveryGun", &FireModeEveryGunSetting },
-        McmBool{ "WeaponHUD", "bEnabled", &WeaponHUDSetting },
-        McmBool{ "AmmoCheck", "bEveryGun", &AmmoCheckEveryGunSetting },
-        McmBool{ "ThirdPersonSprintFOV", "bEnabled", &ThirdPersonSprintFOVSetting },
-        McmBool{ "AimWobble", "bVanillaScopes", &AimWobbleVanillaScopesSetting },
-        McmBool{ "AimWobble", "b3DScopes", &AimWobble3DScopesSetting },
-        McmBool{ "AimWobble", "bNoScope", &AimWobbleNoScopeSetting },
-        McmBool{ "HoldBlock", "bEnabled", &HoldBlockSetting },
-        McmBool{ "FireWhileSprinting", "bEnabled", &FireWhileSprintingSetting },
-        McmBool{ "FusionCharge", "bEnabled", &FusionChargeSetting },
-        McmBool{ "SemiAutoHold", "bEnabled", &SemiAutoHoldSetting },
-        McmBool{ "SightedFireJiggle", "bEnabled", &SightedFireJiggleSetting },
-        McmBool{ "FullEquipOnSwitch", "bEnabled", &FullEquipOnSwitchSetting },
-        McmBool{ "TacticalSprint", "bEnabled", &TacticalSprintSetting },
-        McmBool{ "Slide", "bEnabled", &SlideSetting },
-    };
+        const auto& Known = Entries[Index];
 
-    struct McmFloat
+        if (Known.Toggle)
+            return Value != 0.0f ? 1.0f : 0.0f;
+
+        if (!std::isfinite(Value))
+            return Known.Fallback;
+
+        return std::clamp(Value, Known.Minimum, Known.Maximum);
+    }
+
+    [[nodiscard]] float Current(Option Which)
     {
-        const char*              Section;
-        const char*              Key;
-        REX::TIniSetting<float>* Setting;
-    };
+        return Values[IndexOf(Which)].load(std::memory_order_relaxed);
+    }
 
-    const std::array McmFloats
+    [[nodiscard]] std::string Text(std::size_t Index, float Value)
     {
-        McmFloat{ "TacticalSprint", "fSpeedMult", &TacticalSprintSpeedSetting },
-        McmFloat{ "TacticalSprint", "fActionPointsMult", &TacticalSprintActionPointsSetting },
-        McmFloat{ "TacticalSprint", "fAnimationSpeedMult", &TacticalSprintAnimationSetting },
-        McmFloat{ "Slide", "fDuration", &SlideDurationSetting },
-        McmFloat{ "Slide", "fCommittedTime", &SlideCommittedTimeSetting },
-        McmFloat{ "Slide", "fSpeedMult", &SlideSpeedSetting },
-    };
+        return Entries[Index].Toggle ? (Value != 0.0f ? "true"s : "false"s) : std::format("{:.2f}", Value);
+    }
 
-    bool FireModeSwitchAtStartup{ true };
-
-    void ReadFiles()
+    [[nodiscard]] bool Opened(CSimpleIniA& Ini, const char* Path)
     {
-        REX::FIniSettingStore::GetSingleton()->Load();
+        Ini.SetUnicode(true);
 
-        CSimpleIniA McmIni;
-        McmIni.SetUnicode(true);
+        return std::filesystem::exists(Path) && Ini.LoadFile(Path) >= 0;
+    }
 
-        if (!std::filesystem::exists(McmFile) || McmIni.LoadFile(McmFile) < 0)
-            return;
+    [[nodiscard]] float ReadValue(const CSimpleIniA& Ini, std::size_t Index, float Otherwise)
+    {
+        const auto& Known = Entries[Index];
 
-        for (const auto& [Section, Key, Setting] : McmBools)
+        if (!Ini.GetValue(Known.Section, Known.Key))
+            return Otherwise;
+
+        if (Known.Toggle)
+            return Ini.GetBoolValue(Known.Section, Known.Key, Otherwise != 0.0f) ? 1.0f : 0.0f;
+
+        return Fit(Index, static_cast<float>(Ini.GetDoubleValue(Known.Section, Known.Key, Otherwise)));
+    }
+
+    void WriteCustom()
+    {
+        std::scoped_lock Lock{ SaveLock };
+
+        CSimpleIniA Ini;
+        (void)Opened(Ini, CustomFile);
+
+        for (std::size_t Index = 0; Index < OptionCount; ++Index)
         {
-            if (McmIni.GetValue(Section, Key))
-                Setting->SetValue(McmIni.GetBoolValue(Section, Key, Setting->GetValue()));
+            const auto& Known = Entries[Index];
+            const auto  Value = Values[Index].load(std::memory_order_relaxed);
+
+            if (std::abs(Value - Defaults[Index]) < SameValue)
+                Ini.Delete(Known.Section, Known.Key, true);
+            else
+                Ini.SetValue(Known.Section, Known.Key, Text(Index, Value).c_str());
         }
 
-        for (const auto& [Section, Key, Setting] : McmFloats)
-        {
-            if (McmIni.GetValue(Section, Key))
-                Setting->SetValue(static_cast<float>(McmIni.GetDoubleValue(Section, Key, Setting->GetValue())));
-        }
+        if (Ini.SaveFile(CustomFile) < 0)
+            REX::WARN("Settings: cannot write {}", CustomFile);
     }
 
     void LogValues(std::string_view When)
     {
-        REX::INFO("Settings ({}): verboseLog={}, bulletInChamber={} (tactical reload only {}), dropUnspentAmmo={}, manualReload={}, slideLock={}, fireModeSwitch={} (every gun {}), weaponHUD={}, ammoCheckEveryGun={}, "
-                  "thirdPersonSprintFOV={}, aimWobble(vanillaScopes={}, 3DScopes={}, noScope={}), holdBlock={}, fireWhileSprinting={}, fusionCharge={}, semiAutoHold={}, sightedFireJiggle={}, "
-                  "fullEquipOnSwitch={}, tacticalSprint={} (speed x{:.2f}, action points x{:.2f}, animation x{:.2f}), slide={} (duration {:.2f}s, "
-                  "committed {:.2f}s, speed x{:.2f})",
-            When, VerboseLogSetting.GetValue(), BulletInChamberSetting.GetValue(), BulletInChamberTacticalOnlySetting.GetValue(), DropUnspentAmmoSetting.GetValue(), ManualReloadSetting.GetValue(),
-            SlideLockSetting.GetValue(), FireModeSwitchSetting.GetValue(), FireModeEveryGunSetting.GetValue(), WeaponHUDSetting.GetValue(), AmmoCheckEveryGunSetting.GetValue(), ThirdPersonSprintFOVSetting.GetValue(),
-            AimWobbleVanillaScopesSetting.GetValue(), AimWobble3DScopesSetting.GetValue(), AimWobbleNoScopeSetting.GetValue(), HoldBlockSetting.GetValue(), FireWhileSprintingSetting.GetValue(),
-            FusionChargeSetting.GetValue(), SemiAutoHoldSetting.GetValue(),
-            SightedFireJiggleSetting.GetValue(), FullEquipOnSwitchSetting.GetValue(), TacticalSprintSetting.GetValue(),
-            Settings::TacticalSprintSpeed(), Settings::TacticalSprintActionPoints(), Settings::TacticalSprintAnimation(), SlideSetting.GetValue(),
-            Settings::SlideDuration(), Settings::SlideCommittedTime(), Settings::SlideSpeed());
+        std::string Line;
+
+        for (std::size_t Index = 0; Index < OptionCount; ++Index)
+            Line += std::format("{}{}.{}={}", Line.empty() ? "" : ", ", Entries[Index].Section, Entries[Index].Key, Text(Index, Values[Index].load(std::memory_order_relaxed)));
+
+        REX::INFO("Settings ({}): {}", When, Line);
     }
 }
 
@@ -153,53 +166,121 @@ namespace Settings
 {
     void Load()
     {
-        REX::FIniSettingStore::GetSingleton()->Init(BaseFile, CustomFile);
-        ReadFiles();
-        FireModeSwitchAtStartup = FireModeSwitchSetting.GetValue();
+        CSimpleIniA Base;
+        (void)Opened(Base, BaseFile);
+
+        for (std::size_t Index = 0; Index < OptionCount; ++Index)
+        {
+            Defaults[Index] = ReadValue(Base, Index, Entries[Index].Fallback);
+            Values[Index].store(Defaults[Index], std::memory_order_relaxed);
+        }
+
+        CSimpleIniA Custom;
+
+        if (Opened(Custom, CustomFile))
+        {
+            for (std::size_t Index = 0; Index < OptionCount; ++Index)
+                Values[Index].store(ReadValue(Custom, Index, Defaults[Index]), std::memory_order_relaxed);
+        }
+        else if (CSimpleIniA Mcm; Opened(Mcm, McmFile))
+        {
+            for (std::size_t Index = 0; Index < OptionCount; ++Index)
+                Values[Index].store(ReadValue(Mcm, Index, Defaults[Index]), std::memory_order_relaxed);
+
+            WriteCustom();
+            REX::INFO("Settings: the values of the old MCM menu went to MWB_Custom.ini");
+        }
+
+        FireModeSwitchAtStartup = Current(Option::FireModeSwitch) != 0.0f;
         LogValues("startup");
     }
 
-    std::vector<std::string_view> Reload()
+    bool IsToggle(Option Which)
     {
-        ReadFiles();
-        LogValues("reloaded");
+        return Entries[IndexOf(Which)].Toggle;
+    }
 
-        std::vector<std::string_view> Pending;
+    bool GetToggle(Option Which)
+    {
+        return Current(Which) != 0.0f;
+    }
 
-        if (FireModeSwitchSetting.GetValue() != FireModeSwitchAtStartup)
-            Pending.push_back("Fire mode switch");
+    bool DefaultToggle(Option Which)
+    {
+        return Defaults[IndexOf(Which)] != 0.0f;
+    }
 
-        return Pending;
+    void SetToggle(Option Which, bool Value)
+    {
+        SetNumber(Which, Value ? 1.0f : 0.0f);
+    }
+
+    float GetNumber(Option Which)
+    {
+        return Current(Which);
+    }
+
+    float DefaultNumber(Option Which)
+    {
+        return Defaults[IndexOf(Which)];
+    }
+
+    Range NumberRange(Option Which)
+    {
+        const auto& Known = Entries[IndexOf(Which)];
+
+        return { Known.Minimum, Known.Maximum };
+    }
+
+    void SetNumber(Option Which, float Value)
+    {
+        const auto Index = IndexOf(Which);
+        const auto Fitted = Fit(Index, Value);
+
+        if (std::abs(Values[Index].exchange(Fitted, std::memory_order_relaxed) - Fitted) < SameValue)
+            return;
+
+        REX::INFO("Settings: {}.{} = {}", Entries[Index].Section, Entries[Index].Key, Text(Index, Fitted));
+    }
+
+    void Save()
+    {
+        WriteCustom();
+    }
+
+    bool FireModeSwitchPending()
+    {
+        return GetToggle(Option::FireModeSwitch) != FireModeSwitchAtStartup;
     }
 
     bool VerboseLog()
     {
-        return VerboseLogSetting.GetValue();
+        return GetToggle(Option::VerboseLog);
     }
 
     bool BulletInChamber()
     {
-        return BulletInChamberSetting.GetValue();
+        return GetToggle(Option::BulletInChamber);
     }
 
     bool BulletInChamberTacticalOnly()
     {
-        return BulletInChamberTacticalOnlySetting.GetValue();
+        return GetToggle(Option::BulletInChamberTacticalOnly);
     }
 
     bool DropUnspentAmmo()
     {
-        return DropUnspentAmmoSetting.GetValue();
+        return GetToggle(Option::DropUnspentAmmo);
     }
 
     bool ManualReload()
     {
-        return ManualReloadSetting.GetValue();
+        return GetToggle(Option::ManualReload);
     }
 
     bool SlideLock()
     {
-        return SlideLockSetting.GetValue();
+        return GetToggle(Option::SlideLock);
     }
 
     bool FireModeSwitch()
@@ -209,106 +290,136 @@ namespace Settings
 
     bool FireModeEveryGun()
     {
-        return FireModeEveryGunSetting.GetValue();
+        return GetToggle(Option::FireModeEveryGun);
     }
 
     bool WeaponHUD()
     {
-        return WeaponHUDSetting.GetValue();
+        return GetToggle(Option::WeaponHUD);
     }
 
     bool AmmoCheckEveryGun()
     {
-        return AmmoCheckEveryGunSetting.GetValue();
+        return GetToggle(Option::AmmoCheckEveryGun);
     }
 
     bool ThirdPersonSprintFOV()
     {
-        return ThirdPersonSprintFOVSetting.GetValue();
+        return GetToggle(Option::ThirdPersonSprintFOV);
     }
 
     bool AimWobbleVanillaScopes()
     {
-        return AimWobbleVanillaScopesSetting.GetValue();
+        return GetToggle(Option::AimWobbleVanillaScopes);
     }
 
     bool AimWobble3DScopes()
     {
-        return AimWobble3DScopesSetting.GetValue();
+        return GetToggle(Option::AimWobble3DScopes);
     }
 
     bool AimWobbleNoScope()
     {
-        return AimWobbleNoScopeSetting.GetValue();
+        return GetToggle(Option::AimWobbleNoScope);
     }
 
     bool HoldBlock()
     {
-        return HoldBlockSetting.GetValue();
+        return GetToggle(Option::HoldBlock);
     }
 
     bool FireWhileSprinting()
     {
-        return FireWhileSprintingSetting.GetValue();
+        return GetToggle(Option::FireWhileSprinting);
     }
 
     bool FusionCharge()
     {
-        return FusionChargeSetting.GetValue();
+        return GetToggle(Option::FusionCharge);
     }
 
     bool SemiAutoHold()
     {
-        return SemiAutoHoldSetting.GetValue();
+        return GetToggle(Option::SemiAutoHold);
     }
 
     bool SightedFireJiggle()
     {
-        return SightedFireJiggleSetting.GetValue();
+        return GetToggle(Option::SightedFireJiggle);
     }
 
     bool FullEquipOnSwitch()
     {
-        return FullEquipOnSwitchSetting.GetValue();
+        return GetToggle(Option::FullEquipOnSwitch);
     }
 
     bool TacticalSprint()
     {
-        return TacticalSprintSetting.GetValue();
+        return GetToggle(Option::TacticalSprint);
     }
 
     bool Slide()
     {
-        return SlideSetting.GetValue();
+        return GetToggle(Option::Slide);
     }
 
     float TacticalSprintSpeed()
     {
-        return std::clamp(TacticalSprintSpeedSetting.GetValue(), MinimumMult, MaximumMult);
+        return GetNumber(Option::TacticalSprintSpeed);
     }
 
     float TacticalSprintActionPoints()
     {
-        return std::clamp(TacticalSprintActionPointsSetting.GetValue(), MinimumMult, MaximumMult);
+        return GetNumber(Option::TacticalSprintActionPoints);
     }
 
     float TacticalSprintAnimation()
     {
-        return std::clamp(TacticalSprintAnimationSetting.GetValue(), MinimumMult, MaximumMult);
+        return GetNumber(Option::TacticalSprintAnimation);
     }
 
     float SlideDuration()
     {
-        return std::clamp(SlideDurationSetting.GetValue(), MinimumSlideDuration, MaximumSlideDuration);
+        return GetNumber(Option::SlideDuration);
     }
 
     float SlideCommittedTime()
     {
-        return std::clamp(SlideCommittedTimeSetting.GetValue(), 0.0f, SlideDuration());
+        return std::clamp(GetNumber(Option::SlideCommittedTime), 0.0f, SlideDuration());
     }
 
     float SlideSpeed()
     {
-        return std::clamp(SlideSpeedSetting.GetValue(), MinimumMult, MaximumMult);
+        return GetNumber(Option::SlideSpeed);
+    }
+
+    float SlideSlopeSpeed()
+    {
+        return GetNumber(Option::SlideSlopeSpeed);
+    }
+
+    float SlideUphillGrace()
+    {
+        return GetNumber(Option::SlideUphillGrace);
+    }
+
+    float SlideSteerResistance()
+    {
+        return GetNumber(Option::SlideSteerResistance);
+    }
+
+    bool TacticalSprintOnlyDrains()
+    {
+        return GetToggle(Option::TacticalSprintOnlyDrains);
+    }
+
+    float TacticalSprintRegen()
+    {
+        return GetNumber(Option::TacticalSprintRegen);
+    }
+
+    float HoldBreathRecenterTime()
+    {
+        return GetNumber(Option::HoldBreathRecenterTime);
     }
 }

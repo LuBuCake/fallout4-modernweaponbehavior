@@ -23,6 +23,9 @@ void MessageCallback(F4SE::MessagingInterface::Message* F4SEMessage)
 {
     switch (F4SEMessage->type)
     {
+        case F4SE::MessagingInterface::kPostPostLoad:
+            Core::PostPostLoad();
+            break;
         case F4SE::MessagingInterface::kGameDataReady:
             Core::GameDataReady();
             break;

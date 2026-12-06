@@ -23,6 +23,22 @@ namespace
 {
     constexpr float CrouchTimeout = 0.2f;
 
+    constexpr float SlopeSmoothing = 0.15f;
+    constexpr float SlopeMinimumRun = 4.0f;
+    constexpr float SlopeMinimumDegrees = 5.0f;
+    constexpr float SteepDegrees = 45.0f;
+    constexpr float SlopeRegainRate = 1.0f;
+    constexpr float StopSeconds = 0.25f;
+    constexpr float SteerTurnRate = 4.0f;
+    constexpr float BlockedRatio = 0.35f;
+    constexpr float BlockedSeconds = 0.1f;
+    constexpr float BlockedMinimumShare = 0.2f;
+    constexpr float MovedSmoothing = 0.05f;
+    constexpr float MovedReportAt = 0.2f;
+    constexpr float SteerMinimumSide = 0.3f;
+
+    constexpr std::ptrdiff_t CharacterStateOffset = 0x20;
+
     constexpr std::uint16_t SprintingBit = 0x100;
     constexpr std::uint32_t SneakingStance = 1;
 
@@ -61,9 +77,17 @@ namespace
         kSliding
     };
 
+    enum class Ground : std::uint8_t
+    {
+        kFlat,
+        kDownhill,
+        kUphill
+    };
+
     std::atomic<Phase> Current{ Phase::kOff };
     std::atomic<bool>  SwallowRelease{ false };
     float              Elapsed{ 0.0f };
+    float              Lived{ 0.0f };
     float              Duration{ 0.0f };
     float              Commitment{ 0.0f };
     std::atomic<float> Progress{ 0.0f };
@@ -84,6 +108,28 @@ namespace
     std::atomic<bool>  HaveSprintMovement{ false };
     std::atomic<float> StartHeading{ 0.0f };
     std::atomic<float> StartSpeed{ 0.0f };
+    std::atomic<float> SlopeBoost{ 1.0f };
+    std::atomic<float> SlopeHold{ 0.0f };
+    bool               Steering{ false };
+    std::atomic<float> Commanded{ 0.0f };
+
+    RE::NiPoint3 LastPosition;
+    bool         HaveLastPosition{ false };
+    float        SlopeRise{ 0.0f };
+    float        SlopeRun{ 0.0f };
+    Ground       LastGround{ Ground::kFlat };
+    bool         HeldBySlope{ false };
+    bool         SlopeEnding{ false };
+    float        LastRun{ 0.0f };
+    float        Moved{ 0.0f };
+    float        MovedPeak{ 0.0f };
+    float        BlockedFor{ 0.0f };
+    bool         MovedReported{ false };
+
+    [[nodiscard]] float Wrap(float Angle)
+    {
+        return std::remainder(Angle, 2.0f * Pi);
+    }
 
     [[nodiscard]] bool TagStarts(const RE::BSFixedString& Tag, std::string_view Prefix)
     {
@@ -245,6 +291,151 @@ namespace
         LoopHandle = {};
     }
 
+    [[nodiscard]] bool OnGround(RE::PlayerCharacter* Player)
+    {
+        const auto Process = Player->currentProcess;
+        const auto Controller = Process && Process->middleHigh ? Process->middleHigh->charController.get() : nullptr;
+
+        if (!Controller)
+            return false;
+
+        const auto State = *reinterpret_cast<const RE::hknpCharacterState::hknpCharacterStateType*>(
+            reinterpret_cast<std::uintptr_t>(std::addressof(Controller->context)) + CharacterStateOffset);
+
+        return State == RE::hknpCharacterState::hknpCharacterStateType::kOnGround;
+    }
+
+    [[nodiscard]] float SlopeDegrees(RE::PlayerCharacter* Player, float Delta)
+    {
+        const auto Position = Player->GetPosition();
+
+        if (!std::exchange(HaveLastPosition, true))
+        {
+            LastPosition = Position;
+            LastRun = 0.0f;
+            return 0.0f;
+        }
+
+        const float Rise = Position.z - LastPosition.z;
+        const float Run = std::hypot(Position.x - LastPosition.x, Position.y - LastPosition.y);
+        LastPosition = Position;
+        LastRun = Run;
+
+        if (!OnGround(Player))
+        {
+            SlopeRise = 0.0f;
+            SlopeRun = 0.0f;
+            return 0.0f;
+        }
+
+        const float Keep = Delta > 0.0f ? std::exp(-Delta / SlopeSmoothing) : 1.0f;
+        SlopeRise = SlopeRise * Keep + Rise;
+        SlopeRun = SlopeRun * Keep + Run;
+
+        if (SlopeRun < SlopeMinimumRun)
+            return 0.0f;
+
+        return std::atan2(SlopeRise, SlopeRun) * 180.0f / Pi;
+    }
+
+    [[nodiscard]] Ground GroundFor(float Degrees)
+    {
+        if (Degrees <= -SlopeMinimumDegrees && Degrees > -SteepDegrees)
+            return Ground::kDownhill;
+
+        return Degrees >= SlopeMinimumDegrees ? Ground::kUphill : Ground::kFlat;
+    }
+
+    void FollowSlope(RE::PlayerCharacter* Player, float Delta)
+    {
+        const float Degrees = SlopeDegrees(Player, Delta);
+        const auto  Now = GroundFor(Degrees);
+
+        if (Now != std::exchange(LastGround, Now) && Settings::VerboseLog())
+        {
+            constexpr std::array GroundNames{ "flat ground"sv, "downhill"sv, "uphill"sv };
+            REX::INFO("Slide: {} ({:.1f} degrees)", GroundNames[static_cast<std::size_t>(Now)], Degrees);
+        }
+
+        const float Steepness = Now == Ground::kDownhill && !SlopeEnding ?
+                                    std::clamp((-Degrees - SlopeMinimumDegrees) / (SteepDegrees - SlopeMinimumDegrees), 0.0f, 1.0f) :
+                                    0.0f;
+        SlopeBoost = 1.0f + (Settings::SlideSlopeSpeed() - 1.0f) * Steepness;
+
+        if (Now == Ground::kUphill && Elapsed < Duration && Elapsed >= Duration * Settings::SlideUphillGrace())
+        {
+            const float Time = Elapsed / Duration;
+            SlopeHold = (std::max)(SlopeHold.load(), 1.0f - Time * Time);
+            Elapsed = Duration;
+
+            if (Settings::VerboseLog())
+                REX::INFO("Slide: uphill, the slide's time is over");
+        }
+
+        if (Steepness > 0.0f)
+        {
+            const float Time = (std::min)(Elapsed / Duration, 1.0f);
+            SlopeHold = (std::min)(1.0f, (std::max)(SlopeHold.load(), 1.0f - Time * Time) + Steepness * SlopeRegainRate * Delta);
+        }
+        else
+        {
+            SlopeHold = (std::max)(0.0f, SlopeHold.load() - Delta / StopSeconds);
+        }
+
+        Elapsed = (std::min)(Elapsed + Delta, Duration);
+
+        if (Elapsed >= Duration && Steepness <= 0.0f && !std::exchange(SlopeEnding, true) && Settings::VerboseLog())
+            REX::INFO("Slide: time over and no speed from the slope, stopping");
+    }
+
+    [[nodiscard]] bool Blocked(float Delta)
+    {
+        const float Asked = Commanded.load();
+
+        if (Delta <= 0.0f || Asked <= 0.0f || Asked < BlockedMinimumShare * StartSpeed.load())
+        {
+            BlockedFor = 0.0f;
+            return false;
+        }
+
+        const float Keep = std::exp(-Delta / MovedSmoothing);
+        Moved = Moved * Keep + LastRun / Delta / Asked * (1.0f - Keep);
+        MovedPeak = (std::max)(MovedPeak, Moved);
+
+        if (Lived >= MovedReportAt && !std::exchange(MovedReported, true) && Settings::VerboseLog())
+            REX::INFO("Slide: moving at {:.2f} of the speed asked", Moved);
+
+        if (Moved >= BlockedRatio * MovedPeak)
+        {
+            BlockedFor = 0.0f;
+            return false;
+        }
+
+        BlockedFor += Delta;
+
+        return BlockedFor >= BlockedSeconds;
+    }
+
+    void Steer(RE::PlayerCharacter* Player, float Delta)
+    {
+        const auto  Controls = RE::PlayerControls::GetSingleton();
+        const auto  Input = Controls ? Controls->data.moveInputVec : RE::NiPoint2{};
+        const float Length = std::hypot(Input.x, Input.y);
+        const bool  Side = Length > 0.0f && std::abs(Input.x) / Length >= SteerMinimumSide;
+
+        if (Side != std::exchange(Steering, Side) && Settings::VerboseLog())
+            REX::INFO("Slide: steering {} (input {:.2f}, {:.2f})", Side ? (Input.x < 0.0f ? "left" : "right") : "off", Input.x, Input.y);
+
+        if (!Side)
+            return;
+
+        const float Target = Wrap(Player->data.angle.z + std::atan2(Input.x, (std::max)(Input.y, 0.0f)));
+        const float Resistance = std::clamp(Settings::SlideSteerResistance(), 0.0f, 1.0f);
+        const float Keep = Resistance <= 0.0f ? 0.0f : std::pow(Resistance, Delta * SteerTurnRate);
+        const float From = StartHeading.load();
+        StartHeading = Wrap(From + Wrap(Target - From) * (1.0f - Keep));
+    }
+
     void End(RE::PlayerCharacter* Player, std::string_view Why)
     {
         if (Current.exchange(Phase::kOff) == Phase::kOff)
@@ -256,7 +447,19 @@ namespace
         StopSounds();
 
         Elapsed = 0.0f;
+        Lived = 0.0f;
         Progress = 0.0f;
+        SlopeBoost = 1.0f;
+        SlopeHold = 0.0f;
+        HeldBySlope = false;
+        SlopeEnding = false;
+        Commanded = 0.0f;
+        Moved = 0.0f;
+        MovedPeak = 0.0f;
+        BlockedFor = 0.0f;
+        MovedReported = false;
+        Steering = false;
+        HaveLastPosition = false;
         PlayPending = false;
         OwnClip = false;
         Played = false;
@@ -292,11 +495,6 @@ namespace
         StartSpeed = SprintSpeed.load() * Settings::SlideSpeed();
 
         return true;
-    }
-
-    [[nodiscard]] float Wrap(float Angle)
-    {
-        return std::remainder(Angle, 2.0f * Pi);
     }
 
     [[nodiscard]] std::string_view VtableClassName(std::uintptr_t Vtable)
@@ -352,13 +550,15 @@ namespace
             }
 
             const float Time = Progress.load();
-            const float Share = 1.0f - Time * Time;
+            const float Share = (std::max)(1.0f - Time * Time, SlopeHold.load());
 
-            if (Share <= 0.0f)
-                return;
+            if (Share > 0.0f)
+            {
+                Speed += (std::max)(0.0f, StartSpeed.load() * SlopeBoost.load() - Speed) * Share;
+                Heading = Wrap(StartHeading.load() - Facing);
+            }
 
-            Speed += (std::max)(0.0f, StartSpeed.load() - Speed) * Share;
-            Heading = Wrap(StartHeading.load() - Facing);
+            Commanded = Speed;
         }
 
         inline static REL::Relocation<decltype(Thunk)> Original;
@@ -401,6 +601,21 @@ namespace
                     ToggleSneak(This, *Event, Original);
 
                     Elapsed = 0.0f;
+                    Lived = 0.0f;
+                    SlopeBoost = 1.0f;
+                    SlopeHold = 0.0f;
+                    HeldBySlope = false;
+                    SlopeEnding = false;
+                    Commanded = 0.0f;
+                    Moved = 0.0f;
+                    MovedPeak = 0.0f;
+                    BlockedFor = 0.0f;
+                    MovedReported = false;
+                    Steering = false;
+                    HaveLastPosition = false;
+                    SlopeRise = 0.0f;
+                    SlopeRun = 0.0f;
+                    LastGround = Ground::kFlat;
                     Duration = Settings::SlideDuration();
                     Commitment = Settings::SlideCommittedTime();
                     Progress = 0.0f;
@@ -506,14 +721,26 @@ namespace Slide
             return;
         }
 
-        Elapsed += Delta;
+        Lived += Delta;
+        FollowSlope(Player, Delta);
+
+        if (Blocked(Delta))
+        {
+            if (Settings::VerboseLog())
+                REX::INFO("Slide: blocked, moving at {:.2f} of the speed asked (best {:.2f})", Moved, MovedPeak);
+
+            End(Player, "blocked");
+            return;
+        }
+
+        Steer(Player, Delta);
         Progress = (std::min)(Elapsed / Duration, 1.0f);
 
         if (Sneaking(Player))
         {
             Crouched = true;
         }
-        else if (Crouched || Elapsed >= CrouchTimeout)
+        else if (Crouched || Lived >= CrouchTimeout)
         {
             End(Player, Crouched ? "not crouched any more" : "the crouch was refused");
             return;
@@ -537,11 +764,17 @@ namespace Slide
 
         if (Elapsed >= Duration)
         {
-            End(Player, "done");
-            return;
+            if (SlopeHold.load() <= 0.0f)
+            {
+                End(Player, HeldBySlope ? "done, held by the slope until it stopped" : "done");
+                return;
+            }
+
+            if (!SlopeEnding && !std::exchange(HeldBySlope, true) && Settings::VerboseLog())
+                REX::INFO("Slide: duration over, held by the slope");
         }
 
-        if (Elapsed >= Commitment && Current.load() == Phase::kCommitted)
+        if (Lived >= Commitment && Current.load() == Phase::kCommitted)
         {
             Current = Phase::kSliding;
 
@@ -555,7 +788,19 @@ namespace Slide
         Current = Phase::kOff;
         SwallowRelease = false;
         Elapsed = 0.0f;
+        Lived = 0.0f;
         Progress = 0.0f;
+        SlopeBoost = 1.0f;
+        SlopeHold = 0.0f;
+        HeldBySlope = false;
+        SlopeEnding = false;
+        Commanded = 0.0f;
+        Moved = 0.0f;
+        MovedPeak = 0.0f;
+        BlockedFor = 0.0f;
+        MovedReported = false;
+        Steering = false;
+        HaveLastPosition = false;
         PlayPending = false;
         OwnClip = false;
         Played = false;

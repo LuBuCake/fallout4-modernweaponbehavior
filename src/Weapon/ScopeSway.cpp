@@ -58,6 +58,8 @@ namespace
     std::atomic<bool> SteadyReleased{ false };
 
     bool Holding{ false };
+    std::atomic<bool> PinSightedIdle{ false };
+    std::atomic<bool> PinWobble{ false };
     float OutOfSightsFor{ 0.0f };
     float SteadyEventFor{ 0.0f };
     bool STSChecked{ false };
@@ -483,6 +485,14 @@ namespace ScopeSway
         }
 
         TickBreath(Player, Delta, OwnSway(Player));
+
+        const bool Pin = Holding && (CurrentSight == Sight::NoScope || CurrentSight == Sight::Scope3D);
+
+        PinWobble = Pin && CurrentSight == Sight::NoScope;
+
+        if (Pin != PinSightedIdle.exchange(Pin) && Settings::VerboseLog())
+            REX::INFO("Aim sway: sighted idle {}", Pin ? "held at its first frame" : "free again");
+
         TickSteadyIdle(Player, Delta);
     }
 
@@ -586,6 +596,8 @@ namespace ScopeSway
             StopHolding(Player, false, "loading a save");
 
         Holding = false;
+        PinSightedIdle = false;
+        PinWobble = false;
         OutOfSightsFor = 0.0f;
         SteadyEventFor = 0.0f;
         STSChecked = false;
@@ -598,4 +610,15 @@ namespace ScopeSway
         CurrentSight = Sight::None;
         CurrentStabilityPenalty = 0.0f;
     }
+
+    bool HoldsSightedIdle()
+    {
+        return PinSightedIdle.load(std::memory_order_relaxed);
+    }
+
+    bool HoldsWobble()
+    {
+        return PinWobble.load(std::memory_order_relaxed);
+    }
+
 }

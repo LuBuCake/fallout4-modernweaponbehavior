@@ -15,6 +15,7 @@
 #include "SprintTransitions.h"
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
+#include "Core/GunState.h"
 #include "Settings/Settings.h"
 #include "Sprint/Slide.h"
 #include "Sprint/TacticalSprint.h"
@@ -57,6 +58,7 @@ namespace
     Hold CurrentHold;
 
     float SprintingFor{ 0.0f };
+    bool  LoweredAtStart{ false };
 
     RE::TESObjectWEAP* LastBase{ nullptr };
     RE::TESObjectWEAP::InstanceData* LastInstance{ nullptr };
@@ -112,10 +114,12 @@ namespace
         return LastRule;
     }
 
-    [[nodiscard]] Wanted WantedFor(const std::optional<WeaponConfig::SprintRule>& Rule, const Hold& HoldState, bool Sprinting, bool Tactical)
+    [[nodiscard]] Wanted WantedFor(const std::optional<WeaponConfig::SprintRule>& Rule, const Hold& HoldState, bool Sprinting, bool Tactical, bool Lowered)
     {
         if (!Rule)
             return {};
+
+        const bool SkipStart = HoldState.SkipStart || Lowered;
 
         const std::int32_t Stop = Rule->Stop ? SprintStopClip : 0;
         const std::int32_t TacticalLoop = Rule->Tactical ? 1 : 0;
@@ -125,22 +129,22 @@ namespace
             const std::int32_t TacticalStop = Rule->TacticalStop ? SprintTacticalStopClip : Stop;
 
             return {
-                .StartState = Rule->TacticalStart && !HoldState.SkipStart ? WPNSprintTacticalStartStateID : Rule->Tactical ? WPNSprintTacticalStateID : 0,
+                .StartState = Rule->TacticalStart && !SkipStart ? WPNSprintTacticalStartStateID : Rule->Tactical ? WPNSprintTacticalStateID : 0,
                 .Stop = TacticalStop,
                 .TacticalLoop = TacticalLoop,
                 .JumpStop = TacticalStop,
-                .JumpLand = Rule->TacticalStart ? WPNSprintTacticalStartStateID : Rule->Tactical ? WPNSprintTacticalStateID : 0,
+                .JumpLand = Rule->TacticalStart && !Lowered ? WPNSprintTacticalStartStateID : Rule->Tactical ? WPNSprintTacticalStateID : 0,
             };
         }
 
         const std::int32_t PlainStop = Tactical && Rule->TacticalStop ? SprintTacticalStopClip : Stop;
 
         return {
-            .StartState = Rule->Start && !HoldState.SkipStart && !Sprinting ? WPNSprintStartStateID : 0,
+            .StartState = Rule->Start && !SkipStart && !Sprinting ? WPNSprintStartStateID : 0,
             .Stop = PlainStop,
             .TacticalLoop = TacticalLoop,
             .JumpStop = PlainStop,
-            .JumpLand = Rule->Start ? WPNSprintStartStateID : 0,
+            .JumpLand = Rule->Start && !Lowered ? WPNSprintStartStateID : 0,
         };
     }
 
@@ -281,7 +285,13 @@ namespace Sprint
 
             const auto& Rule = RuleFor(Weapon);
             SprintingFor = Sprinting == 1 ? SprintingFor + Delta : 0.0f;
-            WantedValues = WantedFor(Rule, CurrentHold, SprintingFor >= SprintSettled, TacticalSprint::Active());
+
+            const bool Lowered = Core::GetGunState(Player) == RE::GUN_STATE::kBlocked;
+
+            if (Sprinting != 1)
+                LoweredAtStart = Lowered;
+
+            WantedValues = WantedFor(Rule, CurrentHold, SprintingFor >= SprintSettled, TacticalSprint::Active(), Lowered || LoweredAtStart);
 
             if ((Slide::Active() && Slide::PlaysClip()) || Player->IsJumping())
                 WantedValues.Stop = 0;

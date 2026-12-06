@@ -14,6 +14,7 @@
 
 #include "BoltChargeResync.h"
 #include "Core/EquippedWeapon.h"
+#include "Core/GunState.h"
 #include "Settings/Settings.h"
 
 namespace
@@ -36,11 +37,180 @@ namespace
     Clock::time_point SwitchedAt{};
     std::atomic<bool> ThirdPersonSeen{ false };
 
+    constexpr float OwedGiveUp = 5.0f;
+    constexpr float ShotStateGoneFor = 0.1f;
+    constexpr float AfterPersonSwitch = 0.25f;
+    constexpr float AskInterval = 0.1f;
+
+    struct OwedBoltCharge
+    {
+        bool               Pending{ false };
+        bool               ShotInThirdPerson{ false };
+        RE::TESObjectWEAP* Weapon{ nullptr };
+        float              Age{ 0.0f };
+        float              ShotStateGone{ 0.0f };
+        float              AskIn{ 0.0f };
+    };
+
+    OwedBoltCharge    Owed;
+    std::atomic<bool> ShotSeen{ false };
+    std::atomic<bool> BoltChargeSeen{ false };
+    bool              WasThirdPerson{ false };
+    float             PersonFor{ 0.0f };
+
     [[nodiscard]] bool TagIs(const RE::BSFixedString& Tag, std::string_view Name)
     {
         const std::string_view Text{ Tag.c_str() };
 
         return Text.size() == Name.size() && _strnicmp(Text.data(), Name.data(), Text.size()) == 0;
+    }
+
+    [[nodiscard]] bool BoltAction(const std::optional<Core::EquippedWeapon>& Weapon)
+    {
+        if (!Weapon || !Weapon->Base || Weapon->Base->weaponData.type.get() != RE::WEAPON_TYPE::kGun)
+            return false;
+
+        const auto& Flags = Weapon->Instance ? Weapon->Instance->flags : Weapon->Base->weaponData.flags;
+
+        return Flags.any(RE::WEAPON_FLAGS::kBoltAction);
+    }
+
+    [[nodiscard]] bool GunAtRest(RE::PlayerCharacter* Player)
+    {
+        switch (Core::GetGunState(Player))
+        {
+            case RE::GUN_STATE::kDrawn:
+            case RE::GUN_STATE::kRelaxed:
+            case RE::GUN_STATE::kAlert:
+            case RE::GUN_STATE::kSighted:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    [[nodiscard]] bool ReadyForBoltCharge(RE::PlayerCharacter* Player, bool ThirdPerson)
+    {
+        static const RE::BSFixedString DrawnStateVariable{ "RifleDrawnCurrentState" };
+        constexpr std::int32_t BaseState = 0;
+        constexpr std::int32_t SightedState = 1;
+        std::int32_t State = -1;
+
+        if (ThirdPerson && Player->GetGraphVariableImplInt(DrawnStateVariable, State))
+            return State == BaseState || State == SightedState;
+
+        return GunAtRest(Player);
+    }
+
+    void Drop(std::string_view Why)
+    {
+        if (!Owed.Pending)
+            return;
+
+        Owed = {};
+
+        if (Settings::VerboseLog())
+            REX::INFO("Bolt charge resync: bolt charge no longer owed ({})", Why);
+    }
+
+    void OwedShot(RE::PlayerCharacter* Player, bool ThirdPerson)
+    {
+        std::optional<Core::EquippedWeapon> Weapon;
+        const bool Known = Core::TryGetEquippedWeapon(Player, Weapon);
+        const auto Loaded = Known && Weapon && Weapon->Data ? Weapon->Data->ammoCount : 0;
+
+        if (!Known || !BoltAction(Weapon) || Loaded <= 0)
+        {
+            Drop("shot with no bolt charge to come");
+            return;
+        }
+
+        Owed = { .Pending = true, .ShotInThirdPerson = ThirdPerson, .Weapon = Weapon->Base };
+
+        if (Settings::VerboseLog())
+            REX::INFO("Bolt charge resync: {} person shot with {} loaded, bolt charge owed", ThirdPerson ? "third" : "first", Loaded);
+    }
+
+    [[nodiscard]] bool ShotStateLeft(RE::PlayerCharacter* Player, bool ThirdPerson, float Delta)
+    {
+        if (!ThirdPerson)
+            return Owed.ShotInThirdPerson && PersonFor >= AfterPersonSwitch;
+
+        static const RE::BSFixedString FireSingleVariable{ "bMWB_FireSingle" };
+        bool InShot = false;
+
+        if (!Player->GetGraphVariableImplBool(FireSingleVariable, InShot) || InShot)
+        {
+            Owed.ShotStateGone = 0.0f;
+            return false;
+        }
+
+        Owed.ShotStateGone += Delta;
+
+        return Owed.ShotStateGone >= ShotStateGoneFor;
+    }
+
+    void TickOwed(RE::PlayerCharacter* Player, bool ThirdPerson, float Delta)
+    {
+        if (ThirdPerson != WasThirdPerson)
+        {
+            WasThirdPerson = ThirdPerson;
+            PersonFor = 0.0f;
+        }
+        else
+        {
+            PersonFor += Delta;
+        }
+
+        if (ShotSeen.exchange(false))
+            OwedShot(Player, ThirdPerson);
+
+        if (BoltChargeSeen.exchange(false))
+            Drop("bolt charge started");
+
+        if (!Owed.Pending)
+            return;
+
+        Owed.Age += Delta;
+
+        if (Owed.Age >= OwedGiveUp)
+        {
+            Drop("no bolt charge started, given up");
+            return;
+        }
+
+        const auto Weapon = Core::GetEquippedWeapon(Player);
+
+        if (!Player->GetWeaponMagicDrawn() || !Weapon || Weapon->Base != Owed.Weapon)
+        {
+            Drop("weapon changed or put away");
+            return;
+        }
+
+        if (Core::GetGunState(Player) == RE::GUN_STATE::kReloading)
+        {
+            Drop("reload or bolt charge playing");
+            return;
+        }
+
+        if (!ShotStateLeft(Player, ThirdPerson, Delta) || Player->meleeAttackState != 0 || !ReadyForBoltCharge(Player, ThirdPerson))
+            return;
+
+        Owed.AskIn -= Delta;
+
+        if (Owed.AskIn > 0.0f)
+            return;
+
+        Owed.AskIn = AskInterval;
+
+        const bool Accepted = BoltChargeStart && Player->NotifyAnimationGraphImpl(*BoltChargeStart);
+
+        if (Settings::VerboseLog())
+            REX::INFO("Bolt charge resync: shot state left before the bolt charge ({} person), boltChargeStart {}", ThirdPerson ? "third" : "first",
+                Accepted ? "accepted" : "refused");
+
+        if (Accepted)
+            Drop("asked again and taken");
     }
 }
 
@@ -121,16 +291,35 @@ namespace BoltChargeResync
 
     void OnAnimationEvent(const RE::BSFixedString& Tag)
     {
-        if (Tag.empty() || !TagIs(Tag, "reloadEnd"sv))
+        if (Tag.empty())
+            return;
+
+        if (TagIs(Tag, "weaponFire"sv))
+        {
+            ShotSeen = true;
+            return;
+        }
+
+        if (TagIs(Tag, "boltChargeStartSlave"sv) || TagIs(Tag, "MWB_BoltChargeStart"sv) || TagIs(Tag, "reloadStateEnter"sv))
+        {
+            BoltChargeSeen = true;
+            return;
+        }
+
+        if (!TagIs(Tag, "reloadEnd"sv))
             return;
 
         const std::scoped_lock Guard{ Lock };
         BoltCharging = false;
     }
 
-    void Tick(RE::PlayerCharacter* Player)
+    void Tick(RE::PlayerCharacter* Player, float Delta)
     {
-        const bool ThirdPerson = Player && Player->Is3rdPersonVisible();
+        if (!Player)
+            return;
+
+        const bool ThirdPerson = Player->Is3rdPersonVisible();
+        TickOwed(Player, ThirdPerson, Delta);
 
         if (ThirdPerson && !ThirdPersonSeen.exchange(true))
         {

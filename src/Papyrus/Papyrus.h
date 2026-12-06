@@ -17,4 +17,12 @@
 namespace Papyrus
 {
     void Register();
+
+    bool Inspect();
+
+    bool AmmoCheck();
+
+    bool SwitchFireMode();
+
+    bool ToggleLowerWeapon();
 }

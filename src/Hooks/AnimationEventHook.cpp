@@ -13,9 +13,11 @@
 */
 
 #include "AnimationEventHook.h"
+#include "Debug/DebugTrace.h"
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmAnimations.h"
 #include "Fire/AmmoFire.h"
+#include "Fire/FusionCharge.h"
 #include "Reload/BoltChargeResync.h"
 #include "Reload/BulletInChamber.h"
 #include "Reload/DropUnspentAmmo.h"
@@ -86,6 +88,7 @@ namespace
         static RE::BSEventNotifyControl Thunk(Sink* This, const RE::BSAnimationGraphEvent& Event, Source* EventSource)
         {
             Reload::TraceEvent(Event);
+            DebugTrace::OnPlayerEvent(Event);
             NotePlayerSource(EventSource);
             const auto ReloadAction = Reload::BeforeGameHandles(Event, EventSource);
 
@@ -100,6 +103,7 @@ namespace
             Sprint::OnAnimationEvent(Event.tag);
             SprintFire::OnAnimationEvent(Event);
             SlideLock::OnAnimationEvent(Event.tag);
+            FusionCharge::OnAnimationEvent(Event, EventSource);
             AmmoFire::OnAnimationEvent(SinkOwner(This), Event);
             MagicAnnotations::OnAnimationEvent(SinkOwner(This), Event);
 

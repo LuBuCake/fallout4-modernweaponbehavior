@@ -14,7 +14,7 @@
 
 #pragma once
 
-namespace ExclusionPanel
+namespace Panel
 {
-    void Register();
+    void Install();
 }

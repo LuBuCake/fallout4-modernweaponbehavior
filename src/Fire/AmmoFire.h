@@ -20,5 +20,7 @@ namespace AmmoFire
 
     void Install();
 
+    [[nodiscard]] RE::TESAmmo* LookupAmmo(std::string_view EditorID);
+
     void OnAnimationEvent(RE::Actor* Actor, const RE::BSAnimationGraphEvent& Event);
 }

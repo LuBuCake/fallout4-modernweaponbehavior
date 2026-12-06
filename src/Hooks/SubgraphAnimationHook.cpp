@@ -13,6 +13,7 @@
 */
 
 #include "SubgraphAnimationHook.h"
+#include "Animation/AnimationReplacer.h"
 #include "Settings/Settings.h"
 
 namespace
@@ -50,8 +51,11 @@ namespace
     struct Scope
     {
         std::uint8_t*                   Data;
+        bool                            Listing{ false };
+        bool                            Collecting{ false };
         bool                            Built{ false };
         std::unordered_set<std::string> Listed;
+        std::unordered_set<std::string> Clips;
         std::vector<std::string>        Missing;
         std::size_t                     MissingCount{ 0 };
     };
@@ -115,10 +119,16 @@ namespace
         if (!Name || !*Name)
             return false;
 
+        auto Stem = LowerStem(Name);
+
+        if (Active->Collecting && Type == ClipNodeType)
+            Active->Clips.insert(Stem);
+
+        if (!Active->Listing)
+            return false;
+
         if (!Active->Built)
             BuildListed(*Active);
-
-        auto Stem = LowerStem(Name);
 
         if (Active->Listed.contains(Stem))
             return true;
@@ -156,11 +166,31 @@ namespace
         {
             const auto Data = Context ? static_cast<std::uint8_t*>(*Context) : nullptr;
 
-            if (!Data || Active || Data[HasFileListOffset] == 0)
+            if (!Data || Active)
                 return Original(Context, File, Resource);
 
+            if (const auto Key = AnimationReplacer::LoadKeyFor(File && File->c_str() ? std::string_view{ File->c_str() } : std::string_view{}))
+            {
+                const RE::BSFixedString Renamed{ Key };
+                const auto              Native = AnimationReplacer::NativeTo(Data, File->c_str());
+
+                if (Settings::VerboseLog())
+                    REX::INFO("Animation replacer: {} loaded as {}{}", File->c_str(), Key, Native ? " and under its own name" : "");
+
+                const auto Result = Original(Context, &Renamed, Resource);
+
+                return Native ? Original(Context, File, Resource) : Result;
+            }
+
             const auto HasFileList = Data[HasFileListOffset];
-            Scope      Current{ Data };
+            const auto Collecting = AnimationReplacer::Enabled();
+
+            if (HasFileList == 0 && !Collecting)
+                return Original(Context, File, Resource);
+
+            Scope Current{ Data };
+            Current.Listing = HasFileList != 0;
+            Current.Collecting = Collecting;
 
             Active = &Current;
             Data[HasFileListOffset] = 0;
@@ -169,6 +199,9 @@ namespace
 
             Data[HasFileListOffset] = HasFileList;
             Active = nullptr;
+
+            if (!Current.Clips.empty())
+                AnimationReplacer::QueueFor(Context, Current.Clips);
 
             if (Current.MissingCount > 0 && Settings::VerboseLog())
             {

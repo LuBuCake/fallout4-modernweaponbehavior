@@ -29,4 +29,8 @@ namespace ScopeSway
     void DisableSeeThroughScopesHoldBreath();
 
     void Reset();
+
+    [[nodiscard]] bool HoldsSightedIdle();
+
+    [[nodiscard]] bool HoldsWobble();
 }

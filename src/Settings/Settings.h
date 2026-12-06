@@ -16,11 +16,73 @@
 
 namespace Settings
 {
+    enum class Option
+    {
+        VerboseLog,
+        BulletInChamber,
+        BulletInChamberTacticalOnly,
+        DropUnspentAmmo,
+        ManualReload,
+        SlideLock,
+        FireModeSwitch,
+        FireModeEveryGun,
+        WeaponHUD,
+        AmmoCheckEveryGun,
+        ThirdPersonSprintFOV,
+        AimWobbleVanillaScopes,
+        AimWobble3DScopes,
+        AimWobbleNoScope,
+        HoldBlock,
+        FireWhileSprinting,
+        FusionCharge,
+        SemiAutoHold,
+        SightedFireJiggle,
+        FullEquipOnSwitch,
+        TacticalSprint,
+        Slide,
+        TacticalSprintSpeed,
+        TacticalSprintActionPoints,
+        TacticalSprintAnimation,
+        SlideDuration,
+        SlideCommittedTime,
+        SlideSpeed,
+        SlideSlopeSpeed,
+        SlideUphillGrace,
+        SlideSteerResistance,
+        TacticalSprintOnlyDrains,
+        TacticalSprintRegen,
+        HoldBreathRecenterTime,
+
+        Count
+    };
+
+    struct Range
+    {
+        float Minimum{ 0.0f };
+        float Maximum{ 0.0f };
+    };
+
     void Load();
 
-    [[nodiscard]] std::vector<std::string_view> Reload();
+    [[nodiscard]] bool IsToggle(Option Which);
 
-    void InstallMenuWatcher();
+    [[nodiscard]] bool GetToggle(Option Which);
+
+    [[nodiscard]] bool DefaultToggle(Option Which);
+
+    void SetToggle(Option Which, bool Value);
+
+    [[nodiscard]] float GetNumber(Option Which);
+
+    [[nodiscard]] float DefaultNumber(Option Which);
+
+    [[nodiscard]] Range NumberRange(Option Which);
+
+    void SetNumber(Option Which, float Value);
+
+    void Save();
+
+    [[nodiscard]] bool FireModeSwitchPending();
 
     [[nodiscard]] bool VerboseLog();
 
@@ -77,4 +139,16 @@ namespace Settings
     [[nodiscard]] float SlideCommittedTime();
 
     [[nodiscard]] float SlideSpeed();
+
+    [[nodiscard]] float SlideSlopeSpeed();
+
+    [[nodiscard]] float SlideUphillGrace();
+
+    [[nodiscard]] float SlideSteerResistance();
+
+    [[nodiscard]] bool TacticalSprintOnlyDrains();
+
+    [[nodiscard]] float TacticalSprintRegen();
+
+    [[nodiscard]] float HoldBreathRecenterTime();
 }

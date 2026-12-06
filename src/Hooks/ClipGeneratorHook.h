@@ -42,4 +42,15 @@ namespace Hooks
     [[nodiscard]] const void* FindActiveClip(std::span<const std::string_view> Names);
 
     [[nodiscard]] RE::Actor* ActorOfCharacter(const void* Character);
+
+    struct ClipState
+    {
+        std::string Node;
+        std::string File;
+        float       Time{ 0.0f };
+        float       Duration{ 0.0f };
+        float       Speed{ 0.0f };
+    };
+
+    [[nodiscard]] std::vector<ClipState> ActivePlayerClips(std::size_t Limit);
 }

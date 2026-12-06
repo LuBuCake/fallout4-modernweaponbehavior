@@ -24,5 +24,7 @@ namespace FusionCharge
 
     void OnEventSent(const RE::BSFixedString& Event, bool Accepted);
 
+    void OnAnimationEvent(const RE::BSAnimationGraphEvent& Event, const void* Source);
+
     void Reset();
 }

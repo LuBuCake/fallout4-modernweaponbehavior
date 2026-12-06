@@ -19,6 +19,7 @@ namespace Core
     [[nodiscard]] bool RuntimeSupported();
 
     void F4SELoaded();
+    void PostPostLoad();
     void GameDataReady();
     void PreLoadGame();
     void PostLoadGame();

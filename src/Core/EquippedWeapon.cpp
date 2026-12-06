@@ -106,9 +106,9 @@ namespace Core
         return Process ? FindWeapon(*Process, true) : std::nullopt;
     }
 
-    bool TryGetEquippedWeapon(RE::PlayerCharacter* Player, std::optional<EquippedWeapon>& Out)
+    bool TryGetEquippedWeapon(RE::Actor* Actor, std::optional<EquippedWeapon>& Out)
     {
-        const auto Process = ProcessOf(Player);
+        const auto Process = ProcessOf(Actor);
 
         if (!Process)
         {

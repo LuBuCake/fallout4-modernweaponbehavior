@@ -13,6 +13,7 @@
 */
 
 #include "WeaponConfig.h"
+#include "Fire/AmmoFire.h"
 #include "Settings/Settings.h"
 
 #include <glaze/json.hpp>
@@ -93,6 +94,116 @@ namespace
         std::optional<float>                    Blend;
     };
 
+    struct CompareOptions
+    {
+        std::optional<double> LessThan;
+        std::optional<double> LessOrEqual;
+        std::optional<double> EqualTo;
+        std::optional<double> GreaterOrEqual;
+        std::optional<double> GreaterThan;
+    };
+
+    struct PerkOptions
+    {
+        std::string                 Perk;
+        std::optional<std::int32_t> MinimumRank;
+    };
+
+    using PerkValue = std::variant<std::string, PerkOptions>;
+
+    struct ActorValueOptions
+    {
+        std::string           ActorValue;
+        std::optional<double> LessThan;
+        std::optional<double> LessOrEqual;
+        std::optional<double> EqualTo;
+        std::optional<double> GreaterOrEqual;
+        std::optional<double> GreaterThan;
+    };
+
+    struct GraphVariableOptions
+    {
+        std::string           Name;
+        std::string           Type;
+        std::optional<bool>   IsTrue;
+        std::optional<double> LessThan;
+        std::optional<double> LessOrEqual;
+        std::optional<double> EqualTo;
+        std::optional<double> GreaterOrEqual;
+        std::optional<double> GreaterThan;
+    };
+
+    struct KeywordCheckOptions
+    {
+        std::string              Subject;
+        std::vector<std::string> Keywords;
+    };
+
+    struct PersonOptions
+    {
+        std::optional<bool> FirstPerson;
+        std::optional<bool> ThirdPerson;
+    };
+
+    using PersonValue = std::variant<bool, PersonOptions>;
+
+    struct ActorGraphOptions
+    {
+        std::optional<PersonValue> Player;
+        std::optional<PersonValue> PowerArmor;
+    };
+
+    struct AnimationWhenOptions
+    {
+        std::optional<std::vector<KeywordCheckOptions>>  HasKeywords;
+        std::optional<std::vector<KeywordCheckOptions>>  DoesNotHaveKeywords;
+        std::optional<CompareOptions>                    CurrentLoadedAmmo;
+        std::optional<CompareOptions>                    MagazinePercent;
+        std::optional<CompareOptions>                    ReserveAmmo;
+        std::optional<std::vector<std::string>>          AmmoTypes;
+        std::optional<std::string>                       FireMode;
+        std::optional<bool>                              IsAiming;
+        std::optional<bool>                              IsSprinting;
+        std::optional<bool>                              IsTacticalSprinting;
+        std::optional<bool>                              IsSliding;
+        std::optional<bool>                              IsSneaking;
+        std::optional<bool>                              IsMoving;
+        std::optional<bool>                              IsJumping;
+        std::optional<bool>                              IsSwimming;
+        std::optional<bool>                              IsInCombat;
+        std::optional<std::vector<std::string>>          MovementDirection;
+        std::optional<std::vector<PerkValue>>            HasPerks;
+        std::optional<std::vector<std::string>>          HasMagicEffects;
+        std::optional<std::vector<ActorValueOptions>>    ActorValues;
+        std::optional<std::vector<GraphVariableOptions>> GraphVariables;
+        std::optional<std::vector<std::string>>          MatchesConditionsOf;
+        std::optional<double>                            Chance;
+        std::optional<std::vector<AnimationWhenOptions>> AnyOf;
+        std::optional<std::vector<AnimationWhenOptions>> NoneOf;
+        std::optional<ActorGraphOptions>                 ActorGraph;
+    };
+
+    struct AnimationVariantOptions
+    {
+        std::string                  File;
+        std::optional<std::uint32_t> Weight;
+    };
+
+    using AnimationFileValue = std::variant<std::string, AnimationVariantOptions>;
+
+    using AnimationWithValue = std::variant<std::string, std::vector<AnimationFileValue>>;
+
+    struct AnimationOptions
+    {
+        std::string                         Replace;
+        std::optional<AnimationWithValue>   With;
+        std::optional<std::string>          VariantOrder;
+        std::optional<bool>                 PickAgainEachLoop;
+        std::optional<bool>                 RecheckWhilePlaying;
+        std::optional<float>                BlendSeconds;
+        std::optional<AnimationWhenOptions> When;
+    };
+
     template <class Options>
     using FeatureValue = std::optional<std::variant<bool, Options>>;
 
@@ -114,6 +225,8 @@ namespace
         std::optional<bool>            AimDownSight;
         std::optional<bool>            Slide;
         FeatureValue<FireLastOptions>  FireLast;
+
+        std::optional<std::vector<AnimationOptions>> AnimationReplacements;
     };
 
     struct ConfigFile
@@ -211,7 +324,87 @@ struct glz::meta<WeaponEntry>
         "sprintTransitions", &T::SprintTransitions, "sightedReload", &T::SightedReload, "tacticalReload", &T::TacticalReload,
         "inspect", &T::Inspect, "ammoCheck", &T::AmmoCheck, "specialAttack", &T::SpecialAttack, "slideLock", &T::SlideLock,
         "fireModeSwitch", &T::FireModeSwitch, "aimDownSight", &T::AimDownSight, "slide", &T::Slide,
-        "fireLast", &T::FireLast);
+        "fireLast", &T::FireLast, "animationReplacements", &T::AnimationReplacements);
+};
+
+template <>
+struct glz::meta<CompareOptions>
+{
+    using T = CompareOptions;
+    static constexpr auto value = object("lessThan", &T::LessThan, "lessOrEqual", &T::LessOrEqual, "equalTo", &T::EqualTo, "greaterOrEqual",
+        &T::GreaterOrEqual, "greaterThan", &T::GreaterThan);
+};
+
+template <>
+struct glz::meta<PerkOptions>
+{
+    using T = PerkOptions;
+    static constexpr auto value = object("perk", &T::Perk, "minimumRank", &T::MinimumRank);
+};
+
+template <>
+struct glz::meta<ActorValueOptions>
+{
+    using T = ActorValueOptions;
+    static constexpr auto value = object("actorValue", &T::ActorValue, "lessThan", &T::LessThan, "lessOrEqual", &T::LessOrEqual, "equalTo",
+        &T::EqualTo, "greaterOrEqual", &T::GreaterOrEqual, "greaterThan", &T::GreaterThan);
+};
+
+template <>
+struct glz::meta<GraphVariableOptions>
+{
+    using T = GraphVariableOptions;
+    static constexpr auto value = object("name", &T::Name, "type", &T::Type, "isTrue", &T::IsTrue, "lessThan", &T::LessThan, "lessOrEqual",
+        &T::LessOrEqual, "equalTo", &T::EqualTo, "greaterOrEqual", &T::GreaterOrEqual, "greaterThan", &T::GreaterThan);
+};
+
+template <>
+struct glz::meta<KeywordCheckOptions>
+{
+    using T = KeywordCheckOptions;
+    static constexpr auto value = object("subject", &T::Subject, "keywords", &T::Keywords);
+};
+
+template <>
+struct glz::meta<AnimationWhenOptions>
+{
+    using T = AnimationWhenOptions;
+    static constexpr auto value = object("hasKeywords", &T::HasKeywords, "doesNotHaveKeywords", &T::DoesNotHaveKeywords, "currentLoadedAmmo",
+        &T::CurrentLoadedAmmo, "magazinePercent", &T::MagazinePercent, "reserveAmmo", &T::ReserveAmmo, "ammoTypes", &T::AmmoTypes, "fireMode",
+        &T::FireMode, "isAiming", &T::IsAiming, "isSprinting", &T::IsSprinting, "isTacticalSprinting", &T::IsTacticalSprinting, "isSliding", &T::IsSliding,
+        "isSneaking", &T::IsSneaking, "isMoving", &T::IsMoving, "isJumping", &T::IsJumping, "isSwimming", &T::IsSwimming, "isInCombat", &T::IsInCombat,
+        "movementDirection", &T::MovementDirection, "hasPerks", &T::HasPerks, "hasMagicEffects", &T::HasMagicEffects, "actorValues",
+        &T::ActorValues, "graphVariables", &T::GraphVariables, "matchesConditionsOf", &T::MatchesConditionsOf, "chance", &T::Chance, "anyOf",
+        &T::AnyOf, "noneOf", &T::NoneOf, "actorGraph", &T::ActorGraph);
+};
+
+template <>
+struct glz::meta<PersonOptions>
+{
+    using T = PersonOptions;
+    static constexpr auto value = object("firstPerson", &T::FirstPerson, "thirdPerson", &T::ThirdPerson);
+};
+
+template <>
+struct glz::meta<ActorGraphOptions>
+{
+    using T = ActorGraphOptions;
+    static constexpr auto value = object("player", &T::Player, "powerArmor", &T::PowerArmor);
+};
+
+template <>
+struct glz::meta<AnimationOptions>
+{
+    using T = AnimationOptions;
+    static constexpr auto value = object("replace", &T::Replace, "with", &T::With, "variantOrder", &T::VariantOrder, "pickAgainEachLoop",
+        &T::PickAgainEachLoop, "recheckWhilePlaying", &T::RecheckWhilePlaying, "blendSeconds", &T::BlendSeconds, "when", &T::When);
+};
+
+template <>
+struct glz::meta<AnimationVariantOptions>
+{
+    using T = AnimationVariantOptions;
+    static constexpr auto value = object("file", &T::File, "weight", &T::Weight);
 };
 
 template <>
@@ -449,6 +642,17 @@ namespace
 
     std::array<RuleList<SightedRule>, static_cast<std::size_t>(Feature::Count)> ExclusionRules;
 
+    struct AnimationTarget
+    {
+        const RE::TESObjectWEAP* Weapon{ nullptr };
+        const RE::BGSListForm*   List{ nullptr };
+        const RE::BGSKeyword*    Keyword{ nullptr };
+    };
+
+    std::vector<WeaponConfig::AnimationRule> AnimationRuleList;
+    std::vector<AnimationTarget>             AnimationTargets;
+    std::vector<std::string>                 SkippedAnimationList;
+
     std::shared_mutex                                                            PlayerLock;
     std::array<RuleList<SightedRule>, static_cast<std::size_t>(Feature::Count)> PlayerExclusionRules;
     std::vector<WeaponConfig::PlayerExclusion>                                   PlayerData;
@@ -547,13 +751,10 @@ namespace
         return Typed;
     }
 
-    template <class Entry>
-    [[nodiscard]] const RE::BGSKeyword* FindKeyword(const Entry& FormEntry, std::string_view Where)
+    [[nodiscard]] const RE::BGSKeyword* FindKeywordID(const std::optional<std::string>& Plugin, const std::string& ID, std::string_view Where)
     {
-        const std::string& ID = *FormEntry.Keyword;
-
         if (IsFormID(ID))
-            return LookupFormID<RE::BGSKeyword>(FormEntry.Plugin, ID, "keyword", Where);
+            return LookupFormID<RE::BGSKeyword>(Plugin, ID, "keyword", Where);
 
         const auto Keyword = RE::TESForm::GetFormByEditorID<RE::BGSKeyword>(ID);
 
@@ -561,6 +762,12 @@ namespace
             REX::WARN("  {}: no keyword with editor ID '{}'", Where, ID);
 
         return Keyword;
+    }
+
+    template <class Entry>
+    [[nodiscard]] const RE::BGSKeyword* FindKeyword(const Entry& FormEntry, std::string_view Where)
+    {
+        return FindKeywordID(FormEntry.Plugin, *FormEntry.Keyword, Where);
     }
 
     template <class Entry>
@@ -1078,9 +1285,667 @@ namespace
             List.Sources.push_back({ .Form = Form, .Kind = Kind, .File = std::string{ FileOf(Where) }, .Name = FormName(*Form) });
     }
 
+    [[nodiscard]] std::string LowerText(std::string_view Text)
+    {
+        std::string Result{ Text };
+        std::ranges::transform(Result, Result.begin(), [](unsigned char Character) { return static_cast<char>(std::tolower(Character)); });
+
+        return Result;
+    }
+
+    [[nodiscard]] std::string ClipStem(std::string_view Clip)
+    {
+        if (const auto Slash = Clip.find_last_of("\\/"); Slash != std::string_view::npos)
+            Clip.remove_prefix(Slash + 1);
+
+        if (const auto Dot = Clip.find_last_of('.'); Dot != std::string_view::npos)
+            Clip = Clip.substr(0, Dot);
+
+        return LowerText(Clip);
+    }
+
+    [[nodiscard]] bool FindKeywords(const std::vector<std::string>& IDs, const std::optional<std::string>& Plugin, std::string_view Where,
+        std::vector<const RE::BGSKeyword*>& Out)
+    {
+        for (const auto& ID : IDs)
+        {
+            const auto Keyword = FindKeywordID(Plugin, ID, Where);
+
+            if (!Keyword)
+                return false;
+
+            Out.push_back(Keyword);
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] bool AddKeywordChecks(const std::optional<std::vector<KeywordCheckOptions>>& Checks, std::string_view Key, const std::optional<std::string>& Plugin,
+        std::string_view Where, std::vector<const RE::BGSKeyword*>& Weapon, std::vector<const RE::BGSKeyword*>& Actor)
+    {
+        if (!Checks)
+            return true;
+
+        for (const auto& Check : *Checks)
+        {
+            const auto Subject = LowerText(Check.Subject);
+            auto*      Out = Subject == "weapon"sv ? &Weapon : Subject == "actor"sv ? &Actor : nullptr;
+
+            if (!Out)
+            {
+                REX::WARN("  {}: \"{}\" needs \"subject\": \"weapon\" or \"actor\" (got '{}')", Where, Key, Check.Subject);
+                return false;
+            }
+
+            if (Check.Keywords.empty())
+            {
+                REX::WARN("  {}: \"{}\" has a \"{}\" item without keywords", Where, Key, Check.Subject);
+                return false;
+            }
+
+            if (!FindKeywords(Check.Keywords, Plugin, Where, *Out))
+            {
+                REX::WARN("  {}: a keyword in \"{}\" was not found", Where, Key);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] CompareOptions ComparisonsOf(const auto& Options)
+    {
+        return { .LessThan = Options.LessThan, .LessOrEqual = Options.LessOrEqual, .EqualTo = Options.EqualTo, .GreaterOrEqual = Options.GreaterOrEqual,
+            .GreaterThan = Options.GreaterThan };
+    }
+
+    [[nodiscard]] bool ReadComparisons(const CompareOptions& Options, std::string_view Key, std::string_view Where, std::optional<double> Lowest,
+        std::vector<WeaponConfig::Comparison>& Out)
+    {
+        using Kind = WeaponConfig::Comparison::Kind;
+
+        const std::array<std::pair<std::optional<double>, Kind>, 5> Items{ { { Options.LessThan, Kind::Less }, { Options.LessOrEqual, Kind::LessOrEqual },
+            { Options.EqualTo, Kind::Equal }, { Options.GreaterOrEqual, Kind::GreaterOrEqual }, { Options.GreaterThan, Kind::Greater } } };
+
+        double Low = Lowest.value_or(-std::numeric_limits<double>::infinity());
+        double High = std::numeric_limits<double>::infinity();
+        bool   LowOpen = false;
+        bool   HighOpen = false;
+
+        const auto Raise = [&](double Value, bool Open)
+        {
+            if (Value > Low || (Value == Low && Open))
+            {
+                Low = Value;
+                LowOpen = Open;
+            }
+        };
+
+        const auto Drop = [&](double Value, bool Open)
+        {
+            if (Value < High || (Value == High && Open))
+            {
+                High = Value;
+                HighOpen = Open;
+            }
+        };
+
+        for (const auto& [Value, Operator] : Items)
+        {
+            if (!Value)
+                continue;
+
+            if (!std::isfinite(*Value) || (Lowest && *Value < *Lowest))
+            {
+                REX::WARN("  {}: \"{}\" takes numbers of {} or more", Where, Key, Lowest.value_or(0.0));
+                return false;
+            }
+
+            Out.push_back({ .Operator = Operator, .Value = *Value });
+
+            switch (Operator)
+            {
+            case Kind::Less:
+                Drop(*Value, true);
+                break;
+            case Kind::LessOrEqual:
+                Drop(*Value, false);
+                break;
+            case Kind::Equal:
+                Raise(*Value, false);
+                Drop(*Value, false);
+                break;
+            case Kind::GreaterOrEqual:
+                Raise(*Value, false);
+                break;
+            case Kind::Greater:
+                Raise(*Value, true);
+                break;
+            }
+        }
+
+        if (Out.empty())
+        {
+            REX::WARN("  {}: \"{}\" needs lessThan, lessOrEqual, equalTo, greaterOrEqual or greaterThan", Where, Key);
+            return false;
+        }
+
+        if (Low > High || (Low == High && (LowOpen || HighOpen)))
+        {
+            REX::WARN("  {}: \"{}\" can never be true", Where, Key);
+            return false;
+        }
+
+        return true;
+    }
+
+    template <class T>
+    [[nodiscard]] const T* FindFormReference(const std::optional<std::string>& Plugin, std::string_view Reference, std::string_view Kind,
+        std::string_view Where)
+    {
+        if (const auto Bar = Reference.find('|'); Bar != std::string_view::npos)
+        {
+            const std::optional<std::string> Named{ std::string{ Reference.substr(0, Bar) } };
+            const auto                       ID = Reference.substr(Bar + 1);
+
+            if (!IsFormID(ID))
+            {
+                REX::WARN("  {}: '{}' needs a FormID starting with \"0x\" after the |", Where, Reference);
+                return nullptr;
+            }
+
+            return LookupFormID<T>(Named, ID, Kind, Where);
+        }
+
+        if (IsFormID(Reference))
+            return LookupFormID<T>(Plugin, Reference, Kind, Where);
+
+        const T* Found = nullptr;
+
+        if constexpr (std::is_same_v<T, RE::TESAmmo>)
+            Found = AmmoFire::LookupAmmo(Reference);
+
+        if (!Found)
+            Found = RE::TESForm::GetFormByEditorID<T>(std::string{ Reference });
+
+        if (!Found)
+            REX::WARN("  {}: no {} with editor ID '{}' (the game drops the editor ID of many forms: use \"0x...\" or \"Plugin.esp|0x...\")", Where,
+                Kind, Reference);
+
+        return Found;
+    }
+
+    template <class T>
+    [[nodiscard]] bool FindFormReferences(const std::vector<std::string>& References, const std::optional<std::string>& Plugin, std::string_view Kind,
+        std::string_view Key, std::string_view Where, std::vector<const T*>& Out)
+    {
+        if (References.empty())
+        {
+            REX::WARN("  {}: \"{}\" is empty", Where, Key);
+            return false;
+        }
+
+        for (const auto& Reference : References)
+        {
+            const auto Form = FindFormReference<T>(Plugin, Reference, Kind, Where);
+
+            if (!Form)
+                return false;
+
+            Out.push_back(Form);
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] std::optional<bool> ReadFireMode(std::string_view Mode)
+    {
+        const auto Lower = LowerText(Mode);
+
+        if (Lower == "automatic"sv)
+            return true;
+
+        if (Lower == "semiautomatic"sv)
+            return false;
+
+        return std::nullopt;
+    }
+
+    [[nodiscard]] std::optional<std::uint8_t> ReadDirections(const std::vector<std::string>& Names)
+    {
+        namespace Direction = WeaponConfig::MovementDirection;
+
+        std::uint8_t Bits = 0;
+
+        for (const auto& Name : Names)
+        {
+            const auto Lower = LowerText(Name);
+
+            if (Lower == "forward"sv)
+                Bits |= Direction::Forward;
+            else if (Lower == "backward"sv)
+                Bits |= Direction::Backward;
+            else if (Lower == "left"sv)
+                Bits |= Direction::Left;
+            else if (Lower == "right"sv)
+                Bits |= Direction::Right;
+            else
+                return std::nullopt;
+        }
+
+        return Bits ? std::optional{ Bits } : std::nullopt;
+    }
+
+    constexpr std::size_t MaxConditionDepth = 8;
+
+    [[nodiscard]] bool ReadConditions(const AnimationWhenOptions& When, const std::optional<std::string>& Plugin, std::string_view Where,
+        std::size_t Depth, WeaponConfig::AnimationConditions& Out, std::optional<float>& Chance);
+
+    [[nodiscard]] bool ReadConditionGroup(const std::optional<std::vector<AnimationWhenOptions>>& Group, std::string_view Key,
+        const std::optional<std::string>& Plugin, std::string_view Where, std::size_t Depth, std::vector<WeaponConfig::AnimationConditions>& Blocks)
+    {
+        if (!Group)
+            return true;
+
+        if (Group->empty())
+        {
+            REX::WARN("  {}: \"{}\" is empty", Where, Key);
+            return false;
+        }
+
+        for (std::size_t i = 0; i < Group->size(); ++i)
+        {
+            const auto           BlockWhere = std::format("{} {}[{}]", Where, Key, i);
+            std::optional<float> Unused;
+
+            if (!ReadConditions((*Group)[i], Plugin, BlockWhere, Depth + 1, Blocks.emplace_back(), Unused))
+                return false;
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] bool ReadPerks(const std::vector<PerkValue>& Perks, const std::optional<std::string>& Plugin, std::string_view Where,
+        std::vector<WeaponConfig::PerkCheck>& Out)
+    {
+        for (const auto& Value : Perks)
+        {
+            const auto  Options = std::holds_alternative<std::string>(Value) ? PerkOptions{ .Perk = std::get<std::string>(Value) } : std::get<PerkOptions>(Value);
+            const auto* Perk = FindFormReference<RE::BGSPerk>(Plugin, Options.Perk, "perk", Where);
+
+            if (!Perk)
+                return false;
+
+            const auto Rank = Options.MinimumRank.value_or(1);
+
+            if (Rank < 1 || Rank > 255)
+            {
+                REX::WARN("  {}: \"minimumRank\" {} of '{}' is not between 1 and 255", Where, Rank, Options.Perk);
+                return false;
+            }
+
+            Out.push_back({ .Perk = Perk, .MinimumRank = static_cast<std::uint8_t>(Rank) });
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] bool ReadActorValues(const std::vector<ActorValueOptions>& Values, std::string_view Where, std::vector<WeaponConfig::ActorValueCheck>& Out)
+    {
+        for (const auto& Options : Values)
+        {
+            const auto Info = RE::TESForm::GetFormByEditorID<RE::ActorValueInfo>(Options.ActorValue);
+
+            if (!Info)
+            {
+                REX::WARN("  {}: no actor value '{}' (\"actorValue\" takes the editor ID, e.g. Agility, Health, ActionPoints)", Where, Options.ActorValue);
+                return false;
+            }
+
+            WeaponConfig::ActorValueCheck Check{ .Value = Info };
+
+            if (!ReadComparisons(ComparisonsOf(Options), "actorValues", Where, std::nullopt, Check.Checks))
+                return false;
+
+            Out.push_back(std::move(Check));
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] bool ReadGraphVariables(const std::vector<GraphVariableOptions>& Variables, std::string_view Where,
+        std::vector<WeaponConfig::GraphVariableCheck>& Out)
+    {
+        using WeaponConfig::GraphVariableType;
+
+        for (const auto& Options : Variables)
+        {
+            if (Options.Name.empty())
+            {
+                REX::WARN("  {}: a \"graphVariables\" item needs \"name\"", Where);
+                return false;
+            }
+
+            const auto Type = LowerText(Options.Type);
+
+            WeaponConfig::GraphVariableCheck Check{ .Name = RE::BSFixedString{ Options.Name } };
+
+            if (Type == "bool"sv)
+            {
+                Check.Type = GraphVariableType::Bool;
+                Check.IsTrue = Options.IsTrue;
+
+                if (!Check.IsTrue)
+                {
+                    REX::WARN("  {}: bool graph variable '{}' needs \"isTrue\"", Where, Options.Name);
+                    return false;
+                }
+            }
+            else if (Type == "int"sv || Type == "float"sv)
+            {
+                Check.Type = Type == "int"sv ? GraphVariableType::Int : GraphVariableType::Float;
+
+                if (Options.IsTrue)
+                {
+                    REX::WARN("  {}: \"isTrue\" is only for bool graph variables ('{}' is {})", Where, Options.Name, Options.Type);
+                    return false;
+                }
+
+                if (!ReadComparisons(ComparisonsOf(Options), "graphVariables", Where, std::nullopt, Check.Checks))
+                    return false;
+            }
+            else
+            {
+                REX::WARN("  {}: graph variable '{}' needs \"type\": \"bool\", \"int\" or \"float\"", Where, Options.Name);
+                return false;
+            }
+
+            Out.push_back(std::move(Check));
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] bool ReadConditions(const AnimationWhenOptions& When, const std::optional<std::string>& Plugin, std::string_view Where,
+        std::size_t Depth, WeaponConfig::AnimationConditions& Out, std::optional<float>& Chance)
+    {
+        if (Depth > MaxConditionDepth)
+        {
+            REX::WARN("  {}: \"anyOf\"/\"noneOf\" nested more than {} deep", Where, MaxConditionDepth);
+            return false;
+        }
+
+        if (Depth > 0 && When.ActorGraph)
+        {
+            REX::WARN("  {}: \"actorGraph\" only works directly in \"when\", not inside \"anyOf\"/\"noneOf\"", Where);
+            return false;
+        }
+
+        if (Depth > 0 && When.Chance)
+        {
+            REX::WARN("  {}: \"chance\" only works directly in \"when\", not inside \"anyOf\"/\"noneOf\"", Where);
+            return false;
+        }
+
+        if (!AddKeywordChecks(When.HasKeywords, "hasKeywords", Plugin, Where, Out.WeaponKeywords, Out.ActorKeywords) ||
+            !AddKeywordChecks(When.DoesNotHaveKeywords, "doesNotHaveKeywords", Plugin, Where, Out.NotWeaponKeywords, Out.NotActorKeywords))
+            return false;
+
+        if (When.CurrentLoadedAmmo && !ReadComparisons(*When.CurrentLoadedAmmo, "currentLoadedAmmo", Where, 0.0, Out.LoadedAmmo))
+            return false;
+
+        if (When.MagazinePercent && !ReadComparisons(*When.MagazinePercent, "magazinePercent", Where, 0.0, Out.MagazinePercent))
+            return false;
+
+        if (When.ReserveAmmo && !ReadComparisons(*When.ReserveAmmo, "reserveAmmo", Where, 0.0, Out.ReserveAmmo))
+            return false;
+
+        if (When.AmmoTypes && !FindFormReferences<RE::TESAmmo>(*When.AmmoTypes, Plugin, "ammo", "ammoTypes", Where, Out.AmmoTypes))
+            return false;
+
+        if (When.FireMode)
+        {
+            Out.Automatic = ReadFireMode(*When.FireMode);
+
+            if (!Out.Automatic)
+            {
+                REX::WARN("  {}: \"fireMode\" '{}' is not \"automatic\" or \"semiAutomatic\"", Where, *When.FireMode);
+                return false;
+            }
+        }
+
+        Out.Aiming = When.IsAiming;
+        Out.Sprinting = When.IsSprinting;
+        Out.TacticalSprinting = When.IsTacticalSprinting;
+        Out.Sliding = When.IsSliding;
+        Out.Sneaking = When.IsSneaking;
+        Out.Moving = When.IsMoving;
+        Out.Jumping = When.IsJumping;
+        Out.Swimming = When.IsSwimming;
+        Out.InCombat = When.IsInCombat;
+
+        if (When.MovementDirection)
+        {
+            const auto Directions = ReadDirections(*When.MovementDirection);
+
+            if (!Directions)
+            {
+                REX::WARN("  {}: \"movementDirection\" takes a list of \"forward\", \"backward\", \"left\", \"right\"", Where);
+                return false;
+            }
+
+            Out.Directions = *Directions;
+        }
+
+        if (When.HasPerks && !ReadPerks(*When.HasPerks, Plugin, Where, Out.Perks))
+            return false;
+
+        if (When.HasMagicEffects &&
+            !FindFormReferences<RE::EffectSetting>(*When.HasMagicEffects, Plugin, "magic effect", "hasMagicEffects", Where, Out.MagicEffects))
+            return false;
+
+        if (When.ActorValues && !ReadActorValues(*When.ActorValues, Where, Out.ActorValues))
+            return false;
+
+        if (When.GraphVariables && !ReadGraphVariables(*When.GraphVariables, Where, Out.GraphVariables))
+            return false;
+
+        if (When.MatchesConditionsOf)
+        {
+            if (!FindFormReferences<RE::TESForm>(*When.MatchesConditionsOf, Plugin, "form", "matchesConditionsOf", Where, Out.ConditionForms))
+                return false;
+
+            for (const auto Form : Out.ConditionForms)
+            {
+                if (!WeaponConfig::ConditionsOf(Form))
+                {
+                    REX::WARN("  {}: \"matchesConditionsOf\" takes an IDLE, PERK or MGEF; {:08X} is none", Where, Form->GetFormID());
+                    return false;
+                }
+            }
+        }
+
+        if (When.Chance)
+        {
+            if (!std::isfinite(*When.Chance) || *When.Chance <= 0.0 || *When.Chance > 100.0)
+            {
+                REX::WARN("  {}: \"chance\" {} is not more than 0 and up to 100", Where, *When.Chance);
+                return false;
+            }
+
+            Chance = static_cast<float>(*When.Chance);
+        }
+
+        return ReadConditionGroup(When.AnyOf, "anyOf", Plugin, Where, Depth, Out.AnyOf) &&
+               ReadConditionGroup(When.NoneOf, "noneOf", Plugin, Where, Depth, Out.NoneOf);
+    }
+
+    [[nodiscard]] std::uint8_t PersonGraphs(const std::optional<PersonValue>& Value, std::uint8_t First, std::uint8_t Third)
+    {
+        if (!Value)
+            return 0;
+
+        if (const auto All = std::get_if<bool>(&*Value))
+            return *All ? static_cast<std::uint8_t>(First | Third) : std::uint8_t{ 0 };
+
+        const auto& Person = std::get<PersonOptions>(*Value);
+
+        return static_cast<std::uint8_t>((Person.FirstPerson.value_or(false) ? First : 0) | (Person.ThirdPerson.value_or(false) ? Third : 0));
+    }
+
+    [[nodiscard]] std::uint8_t ReadActorGraph(const ActorGraphOptions& Graph)
+    {
+        using namespace WeaponConfig::AnimationGraph;
+
+        return static_cast<std::uint8_t>(PersonGraphs(Graph.Player, PlayerFirstPerson, PlayerThirdPerson) |
+                                         PersonGraphs(Graph.PowerArmor, PowerArmorFirstPerson, PowerArmorThirdPerson));
+    }
+
+    [[nodiscard]] std::optional<WeaponConfig::AnimationRule> MakeRule(const AnimationOptions& Options, const std::optional<std::string>& Plugin,
+        std::string_view Where)
+    {
+        WeaponConfig::AnimationRule Rule;
+        Rule.Clip = ClipStem(Options.Replace);
+        Rule.PickAgainEachLoop = Options.PickAgainEachLoop.value_or(false);
+        Rule.RecheckWhilePlaying = Options.RecheckWhilePlaying.value_or(false);
+        Rule.BlendSeconds = Options.BlendSeconds;
+        Rule.Where = std::string{ Where };
+
+        if (Rule.Clip.empty())
+        {
+            REX::WARN("  {}: needs \"replace\", the name of the animation file the clip plays (e.g. WPNFireSingleReady)", Where);
+            return std::nullopt;
+        }
+
+        if (Rule.BlendSeconds && (*Rule.BlendSeconds < 0.0f || *Rule.BlendSeconds > 5.0f))
+        {
+            REX::WARN("  {}: \"blendSeconds\" {} is not between 0 and 5", Where, *Rule.BlendSeconds);
+            return std::nullopt;
+        }
+
+        if (!Options.With)
+        {
+            REX::WARN("  {}: needs \"with\", the animation file (or files) to play instead", Where);
+            return std::nullopt;
+        }
+
+        if (const auto Single = std::get_if<std::string>(&*Options.With))
+            Rule.Variants.push_back({ .File = *Single });
+        else
+        {
+            for (const auto& Value : std::get<std::vector<AnimationFileValue>>(*Options.With))
+            {
+                if (const auto Text = std::get_if<std::string>(&Value))
+                    Rule.Variants.push_back({ .File = *Text });
+                else
+                {
+                    const auto& Variant = std::get<AnimationVariantOptions>(Value);
+                    Rule.Variants.push_back({ .File = Variant.File, .Weight = Variant.Weight.value_or(1) });
+                }
+            }
+        }
+
+        if (Rule.Variants.empty())
+        {
+            REX::WARN("  {}: \"with\" is empty", Where);
+            return std::nullopt;
+        }
+
+        for (const auto& Variant : Rule.Variants)
+        {
+            auto File = "\\" + LowerText(Variant.File);
+            std::ranges::replace(File, '/', '\\');
+
+            if (File.find("\\animations\\") == std::string::npos)
+            {
+                REX::WARN("  {}: '{}' is not under an Animations folder", Where, Variant.File);
+                return std::nullopt;
+            }
+
+            if (Variant.Weight == 0)
+            {
+                REX::WARN("  {}: \"weight\" of '{}' is 0; leave the file out instead", Where, Variant.File);
+                return std::nullopt;
+            }
+        }
+
+        if (Options.VariantOrder)
+        {
+            const auto Order = LowerText(*Options.VariantOrder);
+
+            if (Order == "sequential"sv)
+                Rule.Sequential = true;
+            else if (Order != "random"sv)
+            {
+                REX::WARN("  {}: \"variantOrder\" '{}' is not \"random\" or \"sequential\"", Where, *Options.VariantOrder);
+                return std::nullopt;
+            }
+        }
+
+        if (!Options.When)
+            return Rule;
+
+        const auto& When = *Options.When;
+
+        if (!ReadConditions(When, Plugin, Where, 0, Rule.When, Rule.Chance))
+            return std::nullopt;
+
+        if (When.ActorGraph)
+        {
+            Rule.Graphs = ReadActorGraph(*When.ActorGraph);
+
+            if (Rule.Graphs == 0)
+            {
+                REX::WARN("  {}: \"actorGraph\" turns no graph on", Where);
+                return std::nullopt;
+            }
+        }
+
+        const auto Playable = std::ranges::any_of(Rule.Variants, [&](const WeaponConfig::AnimationVariant& Variant) { return (WeaponConfig::AnimationGraph::OfFile(Variant.File) & Rule.Graphs) != 0; });
+
+        if (!Playable)
+        {
+            REX::WARN("  {}: none of its files is in a graph that \"actorGraph\" turns on (the folder decides: _1stPerson, PowerArmor)", Where);
+            return std::nullopt;
+        }
+
+        return Rule;
+    }
+
+    template <class T>
+    void AddAnimations(const std::vector<AnimationOptions>& Animations, const std::optional<std::string>& Plugin, const T* Form, std::string_view Where)
+    {
+        AnimationTarget Target;
+
+        if constexpr (std::is_same_v<T, RE::BGSKeyword>)
+            Target.Keyword = Form;
+        else if constexpr (std::is_same_v<T, RE::BGSListForm>)
+            Target.List = Form;
+        else
+            Target.Weapon = Form;
+
+        for (std::size_t i = 0; i < Animations.size(); ++i)
+        {
+            const auto AnimationWhere = std::format("{} animationReplacements[{}]", Where, i);
+
+            if (auto Rule = MakeRule(Animations[i], Plugin, AnimationWhere))
+            {
+                REX::INFO("  {}: {} {:08X}, {} -> {} file(s){}{}{}", AnimationWhere, FormName(*Form), Form->GetFormID(), Rule->Clip, Rule->Variants.size(),
+                    Rule->Sequential ? ", sequential" : "", Rule->PickAgainEachLoop ? ", pick again each loop" : "", Rule->RecheckWhilePlaying ? ", recheck while playing" : "");
+                AnimationRuleList.push_back(std::move(*Rule));
+                AnimationTargets.push_back(Target);
+            }
+            else
+                SkippedAnimationList.push_back(AnimationWhere);
+        }
+    }
+
     template <class T>
     void AddFeatures(const WeaponEntry& Entry, const T* Form, std::string_view Where)
     {
+        if (Entry.AnimationReplacements)
+            AddAnimations(*Entry.AnimationReplacements, Entry.Plugin, Form, Where);
+
         if (const auto Options = Resolve(Entry.LoopedReload))
         {
             const auto FeatureWhere = std::format("{} loopedReload", Where);
@@ -1160,7 +2025,8 @@ namespace
         const bool TurnsAnyFeatureOn = Resolve(Entry.LoopedReload) || Resolve(Entry.SprintTransitions) || Entry.SightedReload.value_or(false) ||
                                        Resolve(Entry.TacticalReload) || Resolve(Entry.Inspect) || Resolve(Entry.AmmoCheck) ||
                                        Entry.SpecialAttack.value_or(false) || Resolve(Entry.SlideLock) || Resolve(Entry.FireModeSwitch) ||
-                                       Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast);
+                                       Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast) ||
+                                       (Entry.AnimationReplacements && !Entry.AnimationReplacements->empty());
 
         if (!TurnsAnyFeatureOn)
         {
@@ -1591,6 +2457,9 @@ namespace WeaponConfig
         AimDownSightRules.clear();
         SlideRules.clear();
         FireLastRules.clear();
+        AnimationRuleList.clear();
+        AnimationTargets.clear();
+        SkippedAnimationList.clear();
 
         for (auto& List : ExclusionRules)
             List.clear();
@@ -1638,7 +2507,182 @@ namespace WeaponConfig
             FireModeRules.Keywords.size(), FireModeRules.Weapons.size(), AimDownSightRules.Keywords.size(), AimDownSightRules.Weapons.size(),
             SlideRules.Keywords.size(), SlideRules.Weapons.size(), FireLastRules.Keywords.size(), FireLastRules.Weapons.size(), Files.size());
 
+        REX::INFO("Animation replacements: {} rule(s)", AnimationRuleList.size());
+
         LoadPlayerExclusions();
+    }
+
+    std::uint8_t AnimationGraph::OfFile(std::string_view Path)
+    {
+        auto File = "\\" + LowerText(Path);
+        std::ranges::replace(File, '/', '\\');
+
+        const bool FirstPerson = File.find("\\_1stperson\\") != std::string::npos;
+        const bool InPowerArmor = File.find("\\actors\\powerarmor\\") != std::string::npos;
+
+        if (InPowerArmor)
+            return FirstPerson ? PowerArmorFirstPerson : PowerArmorThirdPerson;
+
+        return FirstPerson ? PlayerFirstPerson : PlayerThirdPerson;
+    }
+
+    bool Compare(double Value, const std::vector<Comparison>& Checks)
+    {
+        for (const auto& Check : Checks)
+        {
+            bool Passed = false;
+
+            switch (Check.Operator)
+            {
+            case Comparison::Kind::Less:
+                Passed = Value < Check.Value;
+                break;
+            case Comparison::Kind::LessOrEqual:
+                Passed = Value <= Check.Value;
+                break;
+            case Comparison::Kind::Equal:
+                Passed = Value == Check.Value;
+                break;
+            case Comparison::Kind::GreaterOrEqual:
+                Passed = Value >= Check.Value;
+                break;
+            case Comparison::Kind::Greater:
+                Passed = Value > Check.Value;
+                break;
+            }
+
+            if (!Passed)
+                return false;
+        }
+
+        return true;
+    }
+
+    const RE::TESCondition* ConditionsOf(const RE::TESForm* Form)
+    {
+        if (!Form)
+            return nullptr;
+
+        if (const auto Idle = Form->As<RE::TESIdleForm>())
+            return &Idle->conditions;
+
+        if (const auto Perk = Form->As<RE::BGSPerk>())
+            return &Perk->perkConditions;
+
+        if (const auto Effect = Form->As<RE::EffectSetting>())
+            return &Effect->conditions;
+
+        return nullptr;
+    }
+
+    const std::vector<AnimationRule>& AnimationRules()
+    {
+        return AnimationRuleList;
+    }
+
+    const std::vector<std::string>& SkippedAnimationRules()
+    {
+        return SkippedAnimationList;
+    }
+
+    std::string AnimationRuleTarget(std::size_t Rule)
+    {
+        if (Rule >= AnimationTargets.size())
+            return {};
+
+        const auto& Target = AnimationTargets[Rule];
+
+        if (Target.Weapon)
+            return "weapon " + FormName(*Target.Weapon);
+
+        if (Target.Keyword)
+            return "keyword " + FormName(*Target.Keyword);
+
+        return Target.List ? "form list " + FormName(*Target.List) : std::string{};
+    }
+
+    std::vector<std::size_t> AnimationRulesFor(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        std::vector<std::size_t> Found;
+
+        if (!Base)
+            return Found;
+
+        constexpr int PassCount = 4;
+
+        for (int Pass = 0; Pass < PassCount; ++Pass)
+        {
+            for (std::size_t i = 0; i < AnimationTargets.size(); ++i)
+            {
+                const auto& Target = AnimationTargets[i];
+                bool        Hit = false;
+
+                switch (Pass)
+                {
+                case 0:
+                    Hit = Target.Weapon == Base;
+                    break;
+                case 1:
+                    Hit = Target.List && ListHasWeapon(*Target.List, Base);
+                    break;
+                case 2:
+                    Hit = Target.Keyword && Base->HasKeyword(Target.Keyword, Instance);
+                    break;
+                default:
+                    Hit = Target.List && ListHasKeywordOf(*Target.List, Base, Instance);
+                    break;
+                }
+
+                if (Hit && std::ranges::find(Found, i) == Found.end())
+                    Found.push_back(i);
+            }
+        }
+
+        return Found;
+    }
+
+    const AnimationRule* FindAnimationRule(std::string_view Clip, RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance,
+        const std::function<bool(const AnimationRule&)>& Accept)
+    {
+        if (!Base)
+            return nullptr;
+
+        constexpr int PassCount = 4;
+
+        for (int Pass = 0; Pass < PassCount; ++Pass)
+        {
+            for (std::size_t i = 0; i < AnimationRuleList.size(); ++i)
+            {
+                const auto& Rule = AnimationRuleList[i];
+
+                if (Rule.Clip != Clip)
+                    continue;
+
+                const auto& Target = AnimationTargets[i];
+                bool        Hit = false;
+
+                switch (Pass)
+                {
+                case 0:
+                    Hit = Target.Weapon == Base;
+                    break;
+                case 1:
+                    Hit = Target.List && ListHasWeapon(*Target.List, Base);
+                    break;
+                case 2:
+                    Hit = Target.Keyword && Base->HasKeyword(Target.Keyword, Instance);
+                    break;
+                default:
+                    Hit = Target.List && ListHasKeywordOf(*Target.List, Base, Instance);
+                    break;
+                }
+
+                if (Hit && Accept(Rule))
+                    return &Rule;
+            }
+        }
+
+        return nullptr;
     }
 
     std::optional<LoopRule> MatchLoop(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)

@@ -26,7 +26,7 @@ namespace Core
 
     [[nodiscard]] std::optional<EquippedWeapon> GetEquippedWeapon(RE::Actor* Actor);
 
-    [[nodiscard]] bool TryGetEquippedWeapon(RE::PlayerCharacter* Player, std::optional<EquippedWeapon>& Out);
+    [[nodiscard]] bool TryGetEquippedWeapon(RE::Actor* Actor, std::optional<EquippedWeapon>& Out);
 
     [[nodiscard]] bool TryGetThrownIsMine(RE::PlayerCharacter* Player, bool& Mine);
 

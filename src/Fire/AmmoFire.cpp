@@ -21,12 +21,20 @@
 namespace
 {
     constexpr std::string_view AnnotationTag = "MWB_WeaponFireAmmo";
+    constexpr std::string_view LeftHandAnnotationTag = "MWB_WeaponLeftFireAmmo";
+    constexpr std::string_view LeftHandNodeName = "WeaponLeft";
 
     using FireSignature = void (*)(RE::BGSObjectInstance&, RE::TESObjectREFR*, std::uint32_t, RE::TESAmmo*, RE::AlchemyItem*);
 
     constexpr REL::ID        PlayFireSoundID{ 831387, 2232492 };
     constexpr REL::ID        SetOriginAndDirectionID{ 1314608, 2236960 };
+    constexpr REL::ID        AimModelOnFireID{ 369173, 2214972 };
+    constexpr REL::ID        PlayMuzzleFlashID{ 962811, 2236923 };
+    constexpr REL::ID        GetMuzzleFlashID{ 1303576, 2232454 };
     constexpr std::size_t    FireScanSize = 0x1000;
+    constexpr std::size_t    PlayMuzzleFlashScanSize = 0x8D;
+    constexpr std::size_t    MuzzleFlashNodeOffset = 0x18;
+    constexpr auto           PendingLeftHandLifetime = std::chrono::seconds{ 2 };
     constexpr std::int32_t   UseAmmoOffset = 0x780;
     constexpr std::size_t    SetFormEditorIDIndex = 0x3B;
     constexpr RE::TESFormID  DefaultUnarmedWeapon = 0x1F4;
@@ -43,8 +51,28 @@ namespace
     constexpr std::size_t    CallDisp32DisplacementOffset = 2;
     constexpr std::size_t    CallDisp32Size = 6;
 
-    thread_local RE::TESAmmo* FiringAmmo = nullptr;
-    bool                      Installed = false;
+    struct PendingLeftHandShot
+    {
+        const RE::TESObjectREFR*              Shooter{ nullptr };
+        const RE::BGSProjectile*              Projectile{ nullptr };
+        std::chrono::steady_clock::time_point When;
+    };
+
+    struct LeftHandFlash
+    {
+        RE::NiPointer<RE::NiAVObject> WeaponNode;
+        const RE::NiAVObject*         LeftHandNode{ nullptr };
+    };
+
+    thread_local RE::TESAmmo*            FiringAmmo = nullptr;
+    thread_local bool                    FiringFromLeftHand = false;
+    thread_local RE::EquippedWeaponData* FiringWeaponData = nullptr;
+    bool                                 Installed = false;
+    std::atomic<bool>                    ReportedNoLeftHand{ false };
+
+    std::mutex                                          FlashLock;
+    std::vector<PendingLeftHandShot>                    PendingLeftHand;
+    std::unordered_map<const std::byte*, LeftHandFlash> LeftHandFlashes;
 
     std::mutex                                    Lock;
     std::unordered_map<std::string, RE::TESAmmo*> AmmoByEditorID;
@@ -91,6 +119,88 @@ namespace
         inline static REL::Relocation<decltype(Thunk)> Original;
     };
 
+    [[nodiscard]] bool IsFirstPersonPlayer(const RE::TESObjectREFR* Reference)
+    {
+        return Reference == RE::PlayerCharacter::GetSingleton() && !Reference->Is3rdPersonVisible();
+    }
+
+    [[nodiscard]] RE::NiAVObject* FindLeftHand(const RE::TESObjectREFR* Shooter)
+    {
+        static const RE::BSFixedString Name{ LeftHandNodeName };
+
+        const auto Root = Shooter->Get3D(IsFirstPersonPlayer(Shooter));
+        const auto Node = Root ? Root->GetObjectByName(Name) : nullptr;
+
+        if (!Node && !ReportedNoLeftHand.exchange(true))
+            REX::WARN("{}: {:08X} has no {} node, the shot leaves from the usual place", LeftHandAnnotationTag, Shooter->GetFormID(), LeftHandNodeName);
+
+        return Node;
+    }
+
+    void MoveOriginToLeftHand(RE::ProjectileLaunchData& Data)
+    {
+        if (!Data.shooter)
+            return;
+
+        const auto Node = FindLeftHand(Data.shooter);
+
+        if (!Node)
+            return;
+
+        RE::NiPoint3 Offset{};
+
+        if (IsFirstPersonPlayer(Data.shooter) && FiringWeaponData && FiringWeaponData->fireNode)
+            Offset = Data.origin - FiringWeaponData->fireNode->GetWorldTranslate();
+
+        Data.origin = Node->GetWorldTranslate() + Offset;
+
+        const std::scoped_lock Guard{ FlashLock };
+        PendingLeftHand.push_back({ .Shooter = Data.shooter, .Projectile = Data.projectileBase, .When = std::chrono::steady_clock::now() });
+    }
+
+    [[nodiscard]] bool TakePendingLeftHand(const RE::TESObjectREFR* Shooter, const RE::TESBoundObject* Projectile)
+    {
+        const auto Now = std::chrono::steady_clock::now();
+
+        std::erase_if(PendingLeftHand, [Now](const PendingLeftHandShot& Shot) { return Now - Shot.When > PendingLeftHandLifetime; });
+
+        const auto Found = std::ranges::find_if(PendingLeftHand, [Shooter, Projectile](const PendingLeftHandShot& Shot) { return Shot.Shooter == Shooter && Shot.Projectile == Projectile; });
+
+        if (Found == PendingLeftHand.end())
+            return false;
+
+        PendingLeftHand.erase(Found);
+
+        return true;
+    }
+
+    void PlaceMuzzleFlash(std::byte* Flash, const RE::Projectile* Projectile, const RE::TESObjectREFR* Shooter)
+    {
+        auto& Node = *reinterpret_cast<RE::NiPointer<RE::NiAVObject>*>(Flash + MuzzleFlashNodeOffset);
+
+        const std::scoped_lock Guard{ FlashLock };
+        const bool             LeftHand = TakePendingLeftHand(Shooter, Projectile->GetObjectReference());
+
+        if (const auto Swapped = LeftHandFlashes.find(Flash); Swapped != LeftHandFlashes.end())
+        {
+            if (Node.get() == Swapped->second.LeftHandNode)
+                Node = Swapped->second.WeaponNode;
+
+            LeftHandFlashes.erase(Swapped);
+        }
+
+        if (!LeftHand)
+            return;
+
+        const auto LeftHandNode = FindLeftHand(Shooter);
+
+        if (!LeftHandNode)
+            return;
+
+        LeftHandFlashes.emplace(Flash, LeftHandFlash{ .WeaponNode = Node, .LeftHandNode = LeftHandNode });
+        Node.reset(LeftHandNode);
+    }
+
     struct SetOriginAndDirection
     {
         static bool Thunk(RE::ProjectileLaunchData& Data)
@@ -98,7 +208,38 @@ namespace
             if (FiringAmmo && FiringAmmo->data.projectile)
                 Data.projectileBase = FiringAmmo->data.projectile;
 
-            return Original(Data);
+            const bool Result = Original(Data);
+
+            if (Result && FiringAmmo && FiringFromLeftHand)
+                MoveOriginToLeftHand(Data);
+
+            return Result;
+        }
+
+        inline static REL::Relocation<decltype(Thunk)> Original;
+    };
+
+    struct AimModelOnFire
+    {
+        static void Thunk(RE::AimModel* AimModel, RE::Actor* Actor, float Random)
+        {
+            if (!FiringAmmo)
+                Original(AimModel, Actor, Random);
+        }
+
+        inline static REL::Relocation<decltype(Thunk)> Original;
+    };
+
+    struct GetMuzzleFlash
+    {
+        static std::byte* Thunk(void* Process, RE::Projectile* Projectile, RE::TESObjectREFR* Shooter)
+        {
+            const auto Flash = Original(Process, Projectile, Shooter);
+
+            if (Flash && Projectile && Shooter)
+                PlaceMuzzleFlash(Flash, Projectile, Shooter);
+
+            return Flash;
         }
 
         inline static REL::Relocation<decltype(Thunk)> Original;
@@ -139,9 +280,9 @@ namespace
         return reinterpret_cast<const char*>(ModuleBase + Locator->TypeDescriptorRVA + 2 * sizeof(void*));
     }
 
-    [[nodiscard]] std::optional<std::uintptr_t> FindDirectCall(std::uintptr_t Begin, std::uintptr_t Target)
+    [[nodiscard]] std::optional<std::uintptr_t> FindDirectCall(std::uintptr_t Begin, std::uintptr_t Target, std::size_t ScanSize = FireScanSize)
     {
-        for (std::size_t i = 0; i + CallRel32Size <= FireScanSize; ++i)
+        for (std::size_t i = 0; i + CallRel32Size <= ScanSize; ++i)
         {
             const auto Address = Begin + i;
 
@@ -174,7 +315,7 @@ namespace
         return std::nullopt;
     }
 
-    [[nodiscard]] RE::TESAmmo* FindAmmo(std::string_view EditorID)
+    [[nodiscard]] RE::TESAmmo* FindAmmo(std::string_view EditorID, std::string_view Annotation)
     {
         const auto             Key = Lowercase(EditorID);
         const std::scoped_lock Guard{ Lock };
@@ -183,23 +324,33 @@ namespace
             return Found->second;
 
         if (ReportedMissing.insert(Key).second)
-            REX::WARN("MWB_WeaponFireAmmo: no AMMO with editor ID '{}'", EditorID);
+            REX::WARN("{}: no AMMO with editor ID '{}'", Annotation, EditorID);
 
         return nullptr;
     }
 
-    void Fire(RE::Actor* Actor, RE::TESAmmo* Ammo)
+    [[nodiscard]] bool MatchesAnnotation(std::string_view Tag, std::string_view Annotation)
+    {
+        if (Tag.size() == Annotation.size())
+            return IEquals(Tag, Annotation);
+
+        return Tag.size() > Annotation.size() && Tag[Annotation.size()] == '.' && IEquals(Tag.substr(0, Annotation.size()), Annotation);
+    }
+
+    void Fire(RE::Actor* Actor, RE::TESAmmo* Ammo, bool FromLeftHand)
     {
         static REL::Relocation<FireSignature> GameFire{ RE::ID::TESObjectWEAP::Fire };
 
-        RE::TESObjectWEAP*    Base = nullptr;
-        RE::TBO_InstanceData* Data = nullptr;
-        std::uint32_t         EquipIndex = NoEquipIndex;
+        RE::TESObjectWEAP*      Base = nullptr;
+        RE::TBO_InstanceData*   Data = nullptr;
+        RE::EquippedWeaponData* WeaponData = nullptr;
+        std::uint32_t           EquipIndex = NoEquipIndex;
 
         if (const auto Weapon = Core::GetEquippedWeapon(Actor); Weapon && Weapon->Item)
         {
             Base = Weapon->Base;
             Data = Weapon->Item->item.instanceData.get();
+            WeaponData = Weapon->Data;
             EquipIndex = Weapon->Item->equipIndex.index;
         }
         else
@@ -216,19 +367,33 @@ namespace
         RE::BGSObjectInstance Instance{ Base, Data };
 
         FiringAmmo = Ammo;
+        FiringFromLeftHand = FromLeftHand;
+        FiringWeaponData = WeaponData;
         GameFire(Instance, Actor, EquipIndex, Ammo, nullptr);
         FiringAmmo = nullptr;
+        FiringFromLeftHand = false;
+        FiringWeaponData = nullptr;
 
         if (Settings::VerboseLog())
         {
-            REX::INFO("MWB_WeaponFireAmmo: {:08X} fired {:08X} from {:08X}{}", Actor->GetFormID(), Ammo->GetFormID(), Base->GetFormID(),
-                EquipIndex == NoEquipIndex ? " (no weapon drawn)" : "");
+            REX::INFO("{}: {:08X} fired {:08X} from {:08X}{}", FromLeftHand ? LeftHandAnnotationTag : AnnotationTag, Actor->GetFormID(), Ammo->GetFormID(),
+                Base->GetFormID(), EquipIndex == NoEquipIndex ? " (no weapon drawn)" : "");
         }
     }
 }
 
 namespace AmmoFire
 {
+    RE::TESAmmo* LookupAmmo(std::string_view EditorID)
+    {
+        const auto             Key = Lowercase(EditorID);
+        const std::scoped_lock Guard{ Lock };
+
+        const auto Found = AmmoByEditorID.find(Key);
+
+        return Found != AmmoByEditorID.end() ? Found->second : nullptr;
+    }
+
     void InstallEditorIDHook()
     {
         REL::Relocation<std::uintptr_t> Vtable{ RE::VTABLE::TESAmmo[0] };
@@ -253,12 +418,13 @@ namespace AmmoFire
         const auto SoundCall = FindDirectCall(FireAddress, PlayFireSoundID.address());
         const auto UseAmmoCall = FindVirtualCall(FireAddress, UseAmmoOffset);
         const auto LaunchCall = FindDirectCall(FireAddress, SetOriginAndDirectionID.address());
+        const auto RecoilCall = FindDirectCall(FireAddress, AimModelOnFireID.address());
 
-        if (!SoundCall || !UseAmmoCall || !LaunchCall)
+        if (!SoundCall || !UseAmmoCall || !LaunchCall || !RecoilCall)
         {
             REX::ERROR("MWB_WeaponFireAmmo: TESObjectWEAP::Fire at {:X} does not look as expected (sound call {}, ammo call {}, "
-                       "launch call {}). Disabled.",
-                FireAddress, SoundCall.has_value(), UseAmmoCall.has_value(), LaunchCall.has_value());
+                       "launch call {}, recoil call {}). Disabled.",
+                FireAddress, SoundCall.has_value(), UseAmmoCall.has_value(), LaunchCall.has_value(), RecoilCall.has_value());
             return;
         }
 
@@ -266,8 +432,14 @@ namespace AmmoFire
 
         PlayFireSound::Original = Trampoline.write_call<CallRel32Size>(*SoundCall, PlayFireSound::Thunk);
         SetOriginAndDirection::Original = Trampoline.write_call<CallRel32Size>(*LaunchCall, SetOriginAndDirection::Thunk);
+        AimModelOnFire::Original = Trampoline.write_call<CallRel32Size>(*RecoilCall, AimModelOnFire::Thunk);
         static_cast<void>(Trampoline.write_call<CallDisp32Size>(*UseAmmoCall, UseAmmo::Thunk));
         Installed = true;
+
+        if (const auto FlashCall = FindDirectCall(PlayMuzzleFlashID.address(), GetMuzzleFlashID.address(), PlayMuzzleFlashScanSize))
+            GetMuzzleFlash::Original = Trampoline.write_call<CallRel32Size>(*FlashCall, GetMuzzleFlash::Thunk);
+        else
+            REX::WARN("{}: no muzzle flash call at {:X}; the flash stays on the weapon", LeftHandAnnotationTag, PlayMuzzleFlashID.address());
 
         const std::scoped_lock Guard{ Lock };
         REX::INFO("MWB_WeaponFireAmmo installed ({} ammo editor IDs)", AmmoByEditorID.size());
@@ -279,25 +451,25 @@ namespace AmmoFire
             return;
 
         const std::string_view Tag = Event.tag;
-        std::string_view       EditorID;
+        const std::string_view Payload = Event.payload;
+        const bool             FromLeftHand = MatchesAnnotation(Tag, LeftHandAnnotationTag);
 
-        if (IEquals(Tag, AnnotationTag))
-            EditorID = Event.payload;
-        else if (Tag.size() > AnnotationTag.size() && Tag[AnnotationTag.size()] == '.' && IEquals(Tag.substr(0, AnnotationTag.size()), AnnotationTag))
-            EditorID = Tag.substr(AnnotationTag.size() + 1);
-        else
+        if (!FromLeftHand && !MatchesAnnotation(Tag, AnnotationTag))
             return;
 
+        const auto Annotation = FromLeftHand ? LeftHandAnnotationTag : AnnotationTag;
+        const auto EditorID = Tag.size() > Annotation.size() ? Tag.substr(Annotation.size() + 1) : Payload;
+
         if (Settings::VerboseLog())
-            REX::INFO("MWB_WeaponFireAmmo: event from {:08X} (tag '{}', payload '{}')", Actor->GetFormID(), Tag, std::string_view{ Event.payload });
+            REX::INFO("{}: event from {:08X} (tag '{}', payload '{}')", Annotation, Actor->GetFormID(), Tag, Payload);
 
         if (EditorID.empty())
         {
-            REX::WARN("MWB_WeaponFireAmmo without an editor ID");
+            REX::WARN("{} without an editor ID", Annotation);
             return;
         }
 
-        if (const auto Ammo = FindAmmo(EditorID))
-            Fire(Actor, Ammo);
+        if (const auto Ammo = FindAmmo(EditorID, Annotation))
+            Fire(Actor, Ammo, FromLeftHand);
     }
 }

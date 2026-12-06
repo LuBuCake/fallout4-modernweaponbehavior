@@ -13,10 +13,12 @@
 */
 
 #include "ClipGeneratorHook.h"
+#include "Animation/AnimationReplacer.h"
 #include "Animation/DynamicLoop.h"
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmSpace.h"
 #include "Weapon/AimDownSight.h"
+#include "Weapon/ScopeSway.h"
 #include "Settings/Settings.h"
 #include "Sprint/TacticalSprint.h"
 
@@ -271,6 +273,76 @@ namespace
             REX::INFO("MWB_Reload: clip jumped from {:.3f}s to the last InsertShell at {:.3f}s", From, Time);
     }
 
+    [[nodiscard]] bool HeldAtStart(const void* Clip)
+    {
+        constexpr std::string_view SightedIdle = "WPNIdleSighted"sv;
+        constexpr std::string_view Wobble = "WPNIdleSightedWobble"sv;
+
+        const auto Text = reinterpret_cast<const char*>(Read<std::uintptr_t>(Clip, NodeNameOffset) & ~std::uintptr_t{ 1 });
+
+        if (!Text)
+            return false;
+
+        const std::string_view Name{ Text };
+
+        if (Name.size() < SightedIdle.size() || _strnicmp(Name.data(), SightedIdle.data(), SightedIdle.size()) != 0)
+            return false;
+
+        const bool IsWobble = Name.size() >= Wobble.size() && _strnicmp(Name.data(), Wobble.data(), Wobble.size()) == 0;
+
+        return !IsWobble || ScopeSway::HoldsWobble();
+    }
+
+    struct Recentering
+    {
+        float From{ 0.0f };
+        float Elapsed{ 0.0f };
+    };
+
+    std::mutex                                   RecenterLock;
+    std::unordered_map<const void*, Recentering> Recentered;
+    std::atomic<bool>                            AnyRecentered{ false };
+
+    void PinAt(void* Clip, float Time)
+    {
+        Field(Clip, ClipLocalTimeOffset) = Time;
+
+        if (const auto Control = Read<void*>(Clip, ClipAnimationControlOffset))
+            Field(Control, ControlLocalTimeOffset) = Time;
+    }
+
+    void Recenter(void* Clip, float Delta)
+    {
+        const std::scoped_lock Guard{ RecenterLock };
+        const auto [Entry, New] = Recentered.try_emplace(Clip, Recentering{ Read<float>(Clip, ClipLocalTimeOffset), 0.0f });
+
+        if (!New)
+            Entry->second.Elapsed += Delta;
+
+        AnyRecentered = true;
+
+        const float Duration = Settings::HoldBreathRecenterTime();
+        const float Share = Duration > 0.0f ? std::clamp(Entry->second.Elapsed / Duration, 0.0f, 1.0f) : 1.0f;
+        const float Eased = Share * Share * (3.0f - 2.0f * Share);
+
+        PinAt(Clip, Entry->second.From * (1.0f - Eased));
+    }
+
+    void ForgetRecentered(const void* Clip)
+    {
+        if (!AnyRecentered.load(std::memory_order_relaxed))
+            return;
+
+        const std::scoped_lock Guard{ RecenterLock };
+
+        if (Clip)
+            Recentered.erase(Clip);
+        else
+            Recentered.clear();
+
+        AnyRecentered = !Recentered.empty();
+    }
+
     void ScalePlayback(void* Clip, float Scale)
     {
         const std::scoped_lock Guard{ ScaleLock };
@@ -423,6 +495,14 @@ namespace
             if (Jumping)
                 ApplyJump(Clip);
 
+            if (ScopeSway::HoldsSightedIdle() && IsPlayerCharacter(Context ? Read<const void*>(Context, 0) : nullptr) && HeldAtStart(Clip))
+            {
+                Recenter(Clip, Delta);
+                Delta = 0.0f;
+            }
+            else if (!ScopeSway::HoldsSightedIdle())
+                ForgetRecentered(nullptr);
+
             if ((Tactical || Restoring) && IsPlayerCharacter(Context ? Read<const void*>(Context, 0) : nullptr))
             {
                 const bool ThirdPerson = Tactical && TacticalSprint::ThirdPerson();
@@ -451,6 +531,8 @@ namespace
             }
 
             const bool Looping = DynamicLoop::Tracking();
+            const bool Repicking = AnimationReplacer::TrackingLoops();
+            const auto RepickBefore = Repicking ? Read<float>(Clip, ClipLocalTimeOffset) : 0.0f;
 
             if (Looping)
                 Delta = DynamicLoop::BeforeUpdate(Clip, Delta);
@@ -459,6 +541,9 @@ namespace
 
             if (Looping)
                 DynamicLoop::AfterUpdate(Clip);
+
+            if (Repicking)
+                AnimationReplacer::AfterClipUpdate(Clip, Context, RepickBefore, Delta);
 
             if (Playback == 1.0f)
             {
@@ -494,9 +579,14 @@ namespace
 
             ArmSpace::OnClipDeactivated(Clip);
             MagicAnnotations::OnClipDeactivated(Clip);
+            ForgetRecentered(Clip);
 
             if (DynamicLoop::Tracking())
                 DynamicLoop::OnClipDeactivated(Clip);
+
+            if (AnimationReplacer::TrackingLoops())
+                AnimationReplacer::OnClipDeactivated(Clip);
+
             Original(Clip, Context);
         }
 
@@ -774,6 +864,37 @@ namespace Hooks
         }
 
         return nullptr;
+    }
+
+    std::vector<ClipState> ActivePlayerClips(std::size_t Limit)
+    {
+        std::vector<ClipState> Result;
+
+        if (TrackedCount.load(std::memory_order_relaxed) == 0)
+            return Result;
+
+        const auto Active = ActiveCharacter.load(std::memory_order_relaxed);
+
+        const std::scoped_lock Guard{ Lock };
+
+        for (const auto& Tracked : Clips)
+        {
+            if (Tracked.Character != Active)
+                continue;
+
+            if (Result.size() >= Limit)
+                break;
+
+            const auto Name = reinterpret_cast<const char*>(Read<std::uintptr_t>(Tracked.Clip, NodeNameOffset) & ~std::uintptr_t{ 1 });
+
+            Result.push_back({ .Node = Name ? Name : "",
+                .File = std::string{ AnimationFile(Tracked.Clip) },
+                .Time = ClipLocalTime(Tracked.Clip),
+                .Duration = ClipDuration(Tracked.Clip),
+                .Speed = ClipPlaybackSpeed(Tracked.Clip) });
+        }
+
+        return Result;
     }
 
     RE::Actor* ActorOfCharacter(const void* Character)
