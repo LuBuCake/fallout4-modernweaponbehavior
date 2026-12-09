@@ -52,7 +52,7 @@ namespace
         return Result;
     }
 
-    void DrawHeading(dmui::Client& Client, const char* Text)
+    void DrawHeading(dmui::Client& Client, std::string_view Text)
     {
         dmui::ui::Spacing();
         (void)dmui::DrawStyledText(Client, Text, { .tone = dmui::TextTone::kAccent });
@@ -60,29 +60,30 @@ namespace
 
     void DrawState(dmui::Client& Client, const DebugTrace::Snapshot& State)
     {
-        (void)dmui::DrawStyledText(Client, State.Weapon.empty() ? "No weapon"s : State.Weapon, { .tone = dmui::TextTone::kAccent });
+        (void)dmui::DrawStyledText(Client, State.Weapon.empty() ? Panel::Tr("Overlay_NoWeapon", "No weapon") : State.Weapon, { .tone = dmui::TextTone::kAccent });
         dmui::ui::SameLine();
-        Panel::DrawMuted(Client, State.ThirdPerson ? "  third person" : "  first person");
+        Panel::DrawMuted(Client, "  " + (State.ThirdPerson ? Panel::Tr("Common_ThirdPerson", "Third person") : Panel::Tr("Common_FirstPerson", "First person")));
 
-        (void)dmui::DrawLabeledValue(Client, "Gun state", Panel::GunStateLabel(State.State));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_GunState", "Gun state"), Panel::GunStateLabel(State.State));
 
         if (State.Gun)
         {
-            (void)dmui::DrawLabeledValue(Client, "Magazine", std::format("{} / {}", State.Loaded, State.Capacity));
-            (void)dmui::DrawLabeledValue(Client, "Fire mode", State.Automatic ? "Automatic" : "Semi-automatic");
+            (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_Magazine", "Magazine"), std::format("{} / {}", State.Loaded, State.Capacity));
+            (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_FireMode", "Fire mode"),
+                State.Automatic ? Panel::Tr("Common_Automatic", "Automatic") : Panel::Tr("Common_SemiAutomatic", "Semi-automatic"));
         }
 
         if (AnimationReplacer::IsPaused())
-            (void)dmui::DrawStyledText(Client, "Animation replacer paused", { .tone = dmui::TextTone::kWarning });
+            (void)dmui::DrawStyledText(Client, Panel::Tr("Overlay_ReplacerPaused", "Animation replacer paused"), { .tone = dmui::TextTone::kWarning });
     }
 
     void DrawClips(dmui::Client& Client, const DebugTrace::Snapshot& State, const std::vector<AnimationReplacer::ClipPlay>& Plays)
     {
-        DrawHeading(Client, "Clips playing");
+        DrawHeading(Client, Panel::Tr("Overlay_Clips", "Clips playing"));
 
         if (State.Clips.empty())
         {
-            Panel::DrawMuted(Client, "None.");
+            Panel::DrawMuted(Client, Panel::Tr("Common_None", "None."));
             return;
         }
 
@@ -103,7 +104,7 @@ namespace
 
     void DrawReplacements(dmui::Client& Client, const std::vector<AnimationReplacer::ClipPlay>& Plays)
     {
-        DrawHeading(Client, "Animation replacer");
+        DrawHeading(Client, Panel::Tr("Common_AnimationReplacer", "Animation replacer"));
 
         std::size_t Drawn = 0;
 
@@ -113,25 +114,25 @@ namespace
                 break;
 
             ++Drawn;
-            const auto Text = Play.File.empty() ? std::format("{:4.1f}s  {}: the original", Play.SecondsAgo, Printable(Play.Clip)) :
+            const auto Text = Play.File.empty() ? std::format("{:4.1f}s  {}", Play.SecondsAgo, Panel::Fill(Panel::Tr("Overlay_Original", "{}: the original"), { Printable(Play.Clip) })) :
                                                   std::format("{:4.1f}s  {} -> {}", Play.SecondsAgo, Printable(Play.Clip), Printable(Play.File));
 
             (void)dmui::DrawStyledText(Client, Text, { .tone = Play.File.empty() ? dmui::TextTone::kMuted : dmui::TextTone::kSuccess });
         }
 
         if (Drawn == 0)
-            Panel::DrawMuted(Client, "No rule checked in the last 10 seconds.");
+            Panel::DrawMuted(Client, Panel::Tr("Overlay_NoRule", "No rule checked in the last 10 seconds."));
     }
 
     void DrawEvents(dmui::Client& Client)
     {
-        DrawHeading(Client, "Animation events");
+        DrawHeading(Client, Panel::Tr("Overlay_Events", "Animation events"));
 
         const auto Events = DebugTrace::RecentEvents();
 
         if (Events.empty())
         {
-            Panel::DrawMuted(Client, "None yet.");
+            Panel::DrawMuted(Client, Panel::Tr("Overlay_NoneYet", "None yet."));
             return;
         }
 
@@ -151,7 +152,7 @@ namespace
 
         if (!State.HasPlayer)
         {
-            Panel::DrawMuted(Client, "Waiting for the game.");
+            Panel::DrawMuted(Client, Panel::Tr("Overlay_Waiting", "Waiting for the game."));
             return;
         }
 
@@ -199,7 +200,7 @@ namespace Panel
     void RegisterOverlay(dmui::Client& Client)
     {
         const auto Added = Client.AddPage(
-            { .id = "debug-overlay", .displayName = "Debug overlay", .summary = "Clips, replacements and animation events while you play.", .kind = DMUI_PAGE_KIND_OVERLAY, .iconName = "bug" },
+            { .id = "debug-overlay", .displayName = Panel::Tr("Overlay_Name", "Debug overlay").c_str(), .summary = Panel::Tr("Overlay_Summary", "Clips, replacements and animation events while you play.").c_str(), .kind = DMUI_PAGE_KIND_OVERLAY, .iconName = "bug" },
             [&Client] { Draw(Client); });
 
         if (!Added)
@@ -221,7 +222,7 @@ namespace Panel
                                                 .borderVisible = 1,
                                                 .allowArrangement = 1 });
 
-        const auto Hotkey = Client.AddHotkeyAction("mwb.debug-overlay", "Debug overlay (mod authors)", "none", [](bool Pressed)
+        const auto Hotkey = Client.AddHotkeyAction("mwb.debug-overlay", Tr("Hotkey_DebugOverlay", "Debug overlay (mod authors)").c_str(), "none", [](bool Pressed)
         {
             if (Pressed)
                 SetOverlayShown(!OverlayShown());

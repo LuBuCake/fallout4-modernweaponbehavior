@@ -232,17 +232,17 @@ namespace
     {
         bool Verbose = Settings::VerboseLog();
 
-        if (dmui::ui::Checkbox("Detailed log", &Verbose))
+        if (dmui::ui::Checkbox(std::format("{}###verbose", Panel::Tr("Option_VerboseLog", "Detailed log")).c_str(), &Verbose))
         {
             Settings::SetToggle(Settings::Option::VerboseLog, Verbose);
             Settings::Save();
         }
 
         dmui::ui::SameLine();
-        (void)dmui::ui::Checkbox("Follow the end", &View.Follow);
+        (void)dmui::ui::Checkbox(std::format("{}###follow", Panel::Tr("Log_Follow", "Follow the end")).c_str(), &View.Follow);
         dmui::ui::SameLine();
 
-        if (dmui::ui::Button("Open the folder"))
+        if (dmui::ui::Button(std::format("{}###open-folder", Panel::Tr("Log_OpenFolder", "Open the folder")).c_str()))
         {
             const auto Folder = Utf8(View.File.parent_path());
 
@@ -259,13 +259,13 @@ namespace Panel
         Refresh();
 
         (void)Client.DrawSectionHeader("MWB.log");
-        DrawMuted(Client, View.Missing ? std::format("{} does not exist yet.", Utf8(View.File)) : Utf8(View.File));
+        DrawMuted(Client, View.Missing ? Fill(Tr("Log_Missing", "{} does not exist yet."), { Utf8(View.File) }) : Utf8(View.File));
         DrawControls(Client);
 
         if (View.Text.empty())
             return;
 
-        (void)Client.DrawSearchInput("log-search", "Search the log", View.Search, SearchBytes);
+        (void)Client.DrawSearchInput("log-search", Tr("Log_Search", "Search the log").c_str(), View.Search, SearchBytes);
         FindMatches();
 
         dmui::TextViewRequest Request{
@@ -282,16 +282,17 @@ namespace Panel
         {
             dmui::ui::SameLine();
 
-            if (dmui::ui::Button("Previous"))
+            if (dmui::ui::Button(std::format("{}###previous", Tr("Log_Previous", "Previous")).c_str()))
                 (void)dmui::SelectPreviousTextMatch(Request, View.State);
 
             dmui::ui::SameLine();
 
-            if (dmui::ui::Button("Next"))
+            if (dmui::ui::Button(std::format("{}###next", Tr("Log_Next", "Next")).c_str()))
                 (void)dmui::SelectNextTextMatch(Request, View.State);
 
             dmui::ui::SameLine();
-            DrawMuted(Client, View.Matches.size() >= MaximumMatches ? std::format("{}+ matches", MaximumMatches) : std::format("{} match(es)", View.Matches.size()));
+            DrawMuted(Client, View.Matches.size() >= MaximumMatches ? Fill(Tr("Log_ManyMatches", "{}+ matches"), { std::to_string(MaximumMatches) }) :
+                                                                     Fill(Tr("Log_Matches", "{} match(es)"), { std::to_string(View.Matches.size()) }));
             Request.viewport = dmui::ui::GetContentRegionAvail();
         }
 

@@ -138,7 +138,8 @@ list holding weapons and keywords, and turns on the features it uses:
 
 ### Entry keys
 
-Each entry has **one** of `keyword`, `weapon` or `formList`, and at least one feature.
+Each entry has **one** of `keyword`, `weapon` or `formList`, and at least one feature. The one exception is a
+[global animation entry](#global-rules), which has none of the three and only `animationReplacements`.
 
 | Key | Required | Description |
 |---|---|---|
@@ -547,6 +548,10 @@ them. The special attack has no hotkey: calling it is up to your mod.
 - Anything the player does (fire, reload, aim, melee, sprint) cuts them short.
 - Footsteps keep playing while walking, and the weapon blends back to the idle when the clip ends.
 
+**Melee weapons** can have the inspect too: the same `inspect` key, the same hotkey and `MWB.Inspect()`, playing the
+weapon's `WPNInspect.hkx` from the melee idle. Attacking, blocking, jumping and sprinting cut it short. Melee weapons
+have no `empty` inspect, no ammo check and no special attack.
+
 **Special attack** plays like an attack:
 
 - It can't start while firing, reloading or in melee, until the playing clip allows a new action (its `initiateStart`
@@ -843,11 +848,40 @@ Reads: sneaking, **and** half a magazine or less **or** under Jet, **and** not i
 **Which rule plays**
 
 - The entry decides the weapons, as for every feature: rules of entries naming the weapon come first, then form lists
-  with the weapon, keyword entries, and form lists with a keyword. Inside each, the order of the files and of the list.
+  with the weapon, keyword entries, form lists with a keyword, and [global rules](#global-rules) last. Inside each,
+  the order of the files and of the list.
 - The first rule whose conditions pass **and** that has a file for the graph the clip plays in wins. If none does, the
   weapon's own clip plays.
 - A `"sequential"` rule keeps one cycle for everyone who uses it. Two rules (first and third person, or an empty and a
   tactical reload) keep two cycles.
+
+<a id="global-rules"></a>**Global rules: any weapon, or none**
+
+An entry without `keyword`, `weapon` or `formList` holds global rules: they count with any weapon in hand and with
+none, so they can replace clips every weapon shares (a third person run, an idle) or the ones the player plays
+unarmed. `plugin` is optional here too: with it, the entry waits for that plugin to be loaded.
+
+```json
+{
+    "entries": [
+        {
+            "animationReplacements": [
+                { "replace": "WPNReload", "with": "Actors/Character/Animations/MyAnimations/WPNReload.hkx",
+                  "when": { "actorGraph": { "player": { "thirdPerson": true } }, "isSneaking": true } }
+            ]
+        }
+    ]
+}
+```
+
+- Only `animationReplacements` works in a global entry: an entry without a weapon, keyword or form list that turns on
+  another feature is skipped, and `MWB.log` says why.
+- They are tried after every rule tied to the weapon, so a weapon's own rule for the same clip wins when it passes.
+- A global rule replaces that clip in every graph that plays it, for every weapon. Narrow it with `actorGraph` and with
+  `hasKeywords` / `doesNotHaveKeywords` on the weapon.
+- With no weapon in hand, the weapon conditions (`hasKeywords` on the weapon, the ammo and magazine conditions,
+  `ammoTypes`, `fireMode`) never pass, and `doesNotHaveKeywords` on the weapon always passes.
+- Clips started by idles (IDLE records) are not replaced.
 
 **Example: reloads that change every time, in both persons**, as Cyberpunk 2077 does:
 
@@ -908,7 +942,8 @@ It applies to the player's guns with a magazine, except:
 
 *First person, every gun, no JSON.* A 3D scope is one the player looks through without the game's scope view, such as
 See Through Scopes'. Modern Weapon Behavior gives it what the game's scopes have: the sights sway while aiming, and the
-breath key (Alt / L3) steadies them.
+breath key (Alt / L3) steadies them. **Off by default:** the player turns it on with *Sway with 3D scopes*
+(`[AimWobble] bSway3DScopes`).
 
 A scope counts as 3D when its scope mod:
 
@@ -1260,7 +1295,7 @@ way for it.
 | Fire charged shot on full charge | `[FusionCharge] bEnabled` | **Off by default.** On: a weapon with *Hold input to power* fires by itself at full charge (its *Full power seconds*), and letting go before that cancels the charge; the charged clip and the shot are yours as usual. |
 | Hold to fire semi-automatic | `[SemiAutoHold] bEnabled` | **Off by default.** On: holding the trigger fires a semi-automatic gun again as soon as it would take a new press; your fire clips and fire rate don't change. |
 | Sighted fire jiggle | `[SightedFireJiggle] bEnabled` | Off: no jiggle after a shot fired while aiming (`WPNAfterJiggleFireSingleSightedAdd`, `WPNAfterJiggleFireAutoSightedAdd`). |
-| Sway with 3D scopes | `[AimWobble] b3DScopes` | Off: 3D scopes stay steady. On, they sway and hold the breath (Alt / L3) as the game's own scopes do. |
+| Sway with 3D scopes | `[AimWobble] bSway3DScopes` | Off (the default): 3D scopes stay steady. On, they sway and hold the breath (Alt / L3) as the game's own scopes do. |
 | Detailed log | `[General] bVerboseLog` | On: `MWB.log` shows every step in detail. Turn it on while testing. |
 
 ## Troubleshooting

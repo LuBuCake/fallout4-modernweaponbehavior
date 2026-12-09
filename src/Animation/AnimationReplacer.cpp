@@ -537,6 +537,11 @@ namespace
         return (std::max)(static_cast<std::int64_t>(OwnedIncludingLoaded) - Loaded, std::int64_t{ 0 });
     }
 
+    [[nodiscard]] Core::EquippedWeapon Held(const std::optional<Core::EquippedWeapon>& Equipped)
+    {
+        return Equipped && Equipped->Base ? *Equipped : Core::EquippedWeapon{};
+    }
+
     [[nodiscard]] bool Matches(const std::optional<bool>& Wanted, bool Actual)
     {
         return !Wanted || *Wanted == Actual;
@@ -598,6 +603,10 @@ namespace
 
     [[nodiscard]] bool WeaponHolds(const WeaponConfig::AnimationConditions& When, const Core::EquippedWeapon& Weapon)
     {
+        if (!Weapon.Base)
+            return When.WeaponKeywords.empty() && When.LoadedAmmo.empty() && When.MagazinePercent.empty() && When.ReserveAmmo.empty() &&
+                   When.AmmoTypes.empty() && !When.Automatic;
+
         for (const auto Keyword : When.WeaponKeywords)
         {
             if (!Weapon.Base->HasKeyword(Keyword, Weapon.Instance))
@@ -1002,20 +1011,21 @@ namespace
             if (!Who.Actor)
                 return nullptr;
 
-            std::optional<Core::EquippedWeapon> Weapon;
+            std::optional<Core::EquippedWeapon> Equipped;
 
-            if (!Core::TryGetEquippedWeapon(Who.Actor, Weapon) || !Weapon || !Weapon->Base)
+            if (!Core::TryGetEquippedWeapon(Who.Actor, Equipped))
                 return nullptr;
 
+            const auto         Weapon = Held(Equipped);
             const auto&        Rules = WeaponConfig::AnimationRules();
             void*              Binding = nullptr;
             const std::string* Played = nullptr;
 
-            const auto Chosen = WeaponConfig::FindAnimationRule(Stem, Weapon->Base, Weapon->Instance, [&](const WeaponConfig::AnimationRule& Rule)
+            const auto Chosen = WeaponConfig::FindAnimationRule(Stem, Weapon.Base, Weapon.Instance, [&](const WeaponConfig::AnimationRule& Rule)
             {
                 const auto RuleIndex = static_cast<std::size_t>(&Rule - Rules.data());
 
-                if (!Passes(Rule, Who, *Weapon, { .How = ChanceMode::Roll }))
+                if (!Passes(Rule, Who, Weapon, { .How = ChanceMode::Roll }))
                     return false;
 
                 const auto& Files = RuleFiles[RuleIndex];
@@ -1063,19 +1073,17 @@ namespace
             if (!This || !Who.Actor)
                 return std::nullopt;
 
-            std::optional<Core::EquippedWeapon> Weapon;
+            std::optional<Core::EquippedWeapon> Equipped;
 
-            if (!Core::TryGetEquippedWeapon(Who.Actor, Weapon))
+            if (!Core::TryGetEquippedWeapon(Who.Actor, Equipped))
                 return std::nullopt;
 
-            if (!Weapon || !Weapon->Base)
-                return NoRule;
-
+            const auto  Weapon = Held(Equipped);
             const auto& Rules = WeaponConfig::AnimationRules();
 
-            const auto Chosen = WeaponConfig::FindAnimationRule(Stem, Weapon->Base, Weapon->Instance, [&](const WeaponConfig::AnimationRule& Rule)
+            const auto Chosen = WeaponConfig::FindAnimationRule(Stem, Weapon.Base, Weapon.Instance, [&](const WeaponConfig::AnimationRule& Rule)
             {
-                if (!Passes(Rule, Who, *Weapon, Roll))
+                if (!Passes(Rule, Who, Weapon, Roll))
                     return false;
 
                 for (const auto File : RuleFiles[static_cast<std::size_t>(&Rule - Rules.data())])
@@ -1457,7 +1465,7 @@ namespace AnimationReplacer
         const auto  Player = RE::PlayerCharacter::GetSingleton();
         const auto& Rules = WeaponConfig::AnimationRules();
 
-        if (!Player || !Weapon.Base || RuleIndex >= Rules.size())
+        if (!Player || RuleIndex >= Rules.size())
             return Result;
 
         const auto& Rule = Rules[RuleIndex];

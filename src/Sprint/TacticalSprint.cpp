@@ -13,6 +13,7 @@
 */
 
 #include "TacticalSprint.h"
+#include "Movement/CrouchCollision.h"
 #include "Settings/Settings.h"
 #include "Sprint/SprintTransitions.h"
 
@@ -246,6 +247,13 @@ namespace
     {
         static void Thunk(RE::PlayerInputHandler* This, const RE::ButtonEvent* Event)
         {
+            if (Event && Event->value > 0.0f &&
+                CrouchCollision::RefuseStand(RE::PlayerCharacter::GetSingleton(), Event->QJustPressed() ? "sprint"sv : ""sv))
+            {
+                const_cast<RE::ButtonEvent*>(Event)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
+                return;
+            }
+
             if (Event && Event->QJustPressed() && (TryEndToSprint() || TryStart()))
             {
                 const_cast<RE::ButtonEvent*>(Event)->handled = RE::InputEvent::HANDLED_RESULT::kStop;

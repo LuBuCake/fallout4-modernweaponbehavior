@@ -653,6 +653,8 @@ namespace
     std::vector<AnimationTarget>             AnimationTargets;
     std::vector<std::string>                 SkippedAnimationList;
 
+    constexpr int AnimationPassCount = 5;
+
     std::shared_mutex                                                            PlayerLock;
     std::array<RuleList<SightedRule>, static_cast<std::size_t>(Feature::Count)> PlayerExclusionRules;
     std::vector<WeaponConfig::PlayerExclusion>                                   PlayerData;
@@ -1912,25 +1914,16 @@ namespace
         return Rule;
     }
 
-    template <class T>
-    void AddAnimations(const std::vector<AnimationOptions>& Animations, const std::optional<std::string>& Plugin, const T* Form, std::string_view Where)
+    void AddAnimations(const std::vector<AnimationOptions>& Animations, const std::optional<std::string>& Plugin, const AnimationTarget& Target,
+        std::string_view TargetName, std::string_view Where)
     {
-        AnimationTarget Target;
-
-        if constexpr (std::is_same_v<T, RE::BGSKeyword>)
-            Target.Keyword = Form;
-        else if constexpr (std::is_same_v<T, RE::BGSListForm>)
-            Target.List = Form;
-        else
-            Target.Weapon = Form;
-
         for (std::size_t i = 0; i < Animations.size(); ++i)
         {
             const auto AnimationWhere = std::format("{} animationReplacements[{}]", Where, i);
 
             if (auto Rule = MakeRule(Animations[i], Plugin, AnimationWhere))
             {
-                REX::INFO("  {}: {} {:08X}, {} -> {} file(s){}{}{}", AnimationWhere, FormName(*Form), Form->GetFormID(), Rule->Clip, Rule->Variants.size(),
+                REX::INFO("  {}: {}, {} -> {} file(s){}{}{}", AnimationWhere, TargetName, Rule->Clip, Rule->Variants.size(),
                     Rule->Sequential ? ", sequential" : "", Rule->PickAgainEachLoop ? ", pick again each loop" : "", Rule->RecheckWhilePlaying ? ", recheck while playing" : "");
                 AnimationRuleList.push_back(std::move(*Rule));
                 AnimationTargets.push_back(Target);
@@ -1944,7 +1937,18 @@ namespace
     void AddFeatures(const WeaponEntry& Entry, const T* Form, std::string_view Where)
     {
         if (Entry.AnimationReplacements)
-            AddAnimations(*Entry.AnimationReplacements, Entry.Plugin, Form, Where);
+        {
+            AnimationTarget Target;
+
+            if constexpr (std::is_same_v<T, RE::BGSKeyword>)
+                Target.Keyword = Form;
+            else if constexpr (std::is_same_v<T, RE::BGSListForm>)
+                Target.List = Form;
+            else
+                Target.Weapon = Form;
+
+            AddAnimations(*Entry.AnimationReplacements, Entry.Plugin, Target, std::format("{} {:08X}", FormName(*Form), Form->GetFormID()), Where);
+        }
 
         if (const auto Options = Resolve(Entry.LoopedReload))
         {
@@ -2019,16 +2023,23 @@ namespace
 
     void AddEntry(const WeaponEntry& Entry, std::string_view Where)
     {
-        if (!HasOneForm(Entry, Where))
+        const bool TurnsWeaponFeatureOn = Resolve(Entry.LoopedReload) || Resolve(Entry.SprintTransitions) || Entry.SightedReload.value_or(false) ||
+                                          Resolve(Entry.TacticalReload) || Resolve(Entry.Inspect) || Resolve(Entry.AmmoCheck) ||
+                                          Entry.SpecialAttack.value_or(false) || Resolve(Entry.SlideLock) || Resolve(Entry.FireModeSwitch) ||
+                                          Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast);
+        const bool ReplacesAnimations = Entry.AnimationReplacements && !Entry.AnimationReplacements->empty();
+        const bool Global = !Entry.Keyword && !Entry.Weapon && !Entry.FormList;
+
+        if (Global && TurnsWeaponFeatureOn)
+        {
+            REX::WARN("  {}: needs one of \"keyword\", \"weapon\" or \"formList\" (only \"animationReplacements\" works without one)", Where);
+            return;
+        }
+
+        if (!Global && !HasOneForm(Entry, Where))
             return;
 
-        const bool TurnsAnyFeatureOn = Resolve(Entry.LoopedReload) || Resolve(Entry.SprintTransitions) || Entry.SightedReload.value_or(false) ||
-                                       Resolve(Entry.TacticalReload) || Resolve(Entry.Inspect) || Resolve(Entry.AmmoCheck) ||
-                                       Entry.SpecialAttack.value_or(false) || Resolve(Entry.SlideLock) || Resolve(Entry.FireModeSwitch) ||
-                                       Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast) ||
-                                       (Entry.AnimationReplacements && !Entry.AnimationReplacements->empty());
-
-        if (!TurnsAnyFeatureOn)
+        if (!TurnsWeaponFeatureOn && !ReplacesAnimations)
         {
             REX::WARN("  {}: turns no feature on", Where);
             return;
@@ -2037,6 +2048,12 @@ namespace
         if (Entry.Plugin && !IsLoaded(*Entry.Plugin))
         {
             REX::INFO("  {}: '{}' is not loaded, skipped", Where, *Entry.Plugin);
+            return;
+        }
+
+        if (Global)
+        {
+            AddAnimations(*Entry.AnimationReplacements, Entry.Plugin, AnimationTarget{}, "global", Where);
             return;
         }
 
@@ -2439,6 +2456,32 @@ namespace
         RebuildPlayerRules();
         REX::INFO("Player exclusions: {} entries", PlayerData.size());
     }
+
+    [[nodiscard]] bool IsGlobal(const AnimationTarget& Target)
+    {
+        return !Target.Weapon && !Target.List && !Target.Keyword;
+    }
+
+    [[nodiscard]] bool TargetHits(const AnimationTarget& Target, int Pass, RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        if (Pass == AnimationPassCount - 1)
+            return IsGlobal(Target);
+
+        if (!Base)
+            return false;
+
+        switch (Pass)
+        {
+        case 0:
+            return Target.Weapon == Base;
+        case 1:
+            return Target.List && ListHasWeapon(*Target.List, Base);
+        case 2:
+            return Target.Keyword && Base->HasKeyword(Target.Keyword, Instance);
+        default:
+            return Target.List && ListHasKeywordOf(*Target.List, Base, Instance);
+        }
+    }
 }
 
 namespace WeaponConfig
@@ -2598,40 +2641,18 @@ namespace WeaponConfig
         if (Target.Keyword)
             return "keyword " + FormName(*Target.Keyword);
 
-        return Target.List ? "form list " + FormName(*Target.List) : std::string{};
+        return Target.List ? "form list " + FormName(*Target.List) : std::string{ "global" };
     }
 
     std::vector<std::size_t> AnimationRulesFor(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
     {
         std::vector<std::size_t> Found;
 
-        if (!Base)
-            return Found;
-
-        constexpr int PassCount = 4;
-
-        for (int Pass = 0; Pass < PassCount; ++Pass)
+        for (int Pass = 0; Pass < AnimationPassCount; ++Pass)
         {
             for (std::size_t i = 0; i < AnimationTargets.size(); ++i)
             {
-                const auto& Target = AnimationTargets[i];
-                bool        Hit = false;
-
-                switch (Pass)
-                {
-                case 0:
-                    Hit = Target.Weapon == Base;
-                    break;
-                case 1:
-                    Hit = Target.List && ListHasWeapon(*Target.List, Base);
-                    break;
-                case 2:
-                    Hit = Target.Keyword && Base->HasKeyword(Target.Keyword, Instance);
-                    break;
-                default:
-                    Hit = Target.List && ListHasKeywordOf(*Target.List, Base, Instance);
-                    break;
-                }
+                const bool Hit = TargetHits(AnimationTargets[i], Pass, Base, Instance);
 
                 if (Hit && std::ranges::find(Found, i) == Found.end())
                     Found.push_back(i);
@@ -2644,12 +2665,7 @@ namespace WeaponConfig
     const AnimationRule* FindAnimationRule(std::string_view Clip, RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance,
         const std::function<bool(const AnimationRule&)>& Accept)
     {
-        if (!Base)
-            return nullptr;
-
-        constexpr int PassCount = 4;
-
-        for (int Pass = 0; Pass < PassCount; ++Pass)
+        for (int Pass = 0; Pass < AnimationPassCount; ++Pass)
         {
             for (std::size_t i = 0; i < AnimationRuleList.size(); ++i)
             {
@@ -2658,26 +2674,7 @@ namespace WeaponConfig
                 if (Rule.Clip != Clip)
                     continue;
 
-                const auto& Target = AnimationTargets[i];
-                bool        Hit = false;
-
-                switch (Pass)
-                {
-                case 0:
-                    Hit = Target.Weapon == Base;
-                    break;
-                case 1:
-                    Hit = Target.List && ListHasWeapon(*Target.List, Base);
-                    break;
-                case 2:
-                    Hit = Target.Keyword && Base->HasKeyword(Target.Keyword, Instance);
-                    break;
-                default:
-                    Hit = Target.List && ListHasKeywordOf(*Target.List, Base, Instance);
-                    break;
-                }
-
-                if (Hit && Accept(Rule))
+                if (TargetHits(AnimationTargets[i], Pass, Base, Instance) && Accept(Rule))
                     return &Rule;
             }
         }

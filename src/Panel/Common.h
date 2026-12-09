@@ -16,6 +16,7 @@
 
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
+#include "Text.h"
 
 #include <DearModdingUI/Client.h>
 

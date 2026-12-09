@@ -15,6 +15,7 @@
 #include "Slide.h"
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
+#include "Movement/CrouchCollision.h"
 #include "Settings/Settings.h"
 
 #include <numbers>
@@ -575,6 +576,13 @@ namespace
             }
 
             auto& Handled = const_cast<RE::ButtonEvent*>(Event)->handled;
+
+            if (Event->QJustPressed() && CrouchCollision::RefuseStand(RE::PlayerCharacter::GetSingleton(), "sneak"))
+            {
+                SwallowRelease = true;
+                Handled = RE::InputEvent::HANDLED_RESULT::kStop;
+                return;
+            }
 
             if (Event->QJustPressed())
             {

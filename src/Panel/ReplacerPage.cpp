@@ -33,7 +33,7 @@ namespace
             Text += Variant.File;
 
             if (Rule.Variants.size() > 1 && !Rule.Sequential)
-                Text += std::format(" (weight {})", Variant.Weight);
+                Text += " " + Panel::Fill(Panel::Tr("Replacer_Weight", "(weight {})"), { std::format("{}", Variant.Weight) });
         }
 
         return Text;
@@ -44,19 +44,19 @@ namespace
         std::vector<std::string> Parts;
 
         if (Rule.Variants.size() > 1)
-            Parts.emplace_back(Rule.Sequential ? "sequential" : "random");
+            Parts.emplace_back(Rule.Sequential ? Panel::Tr("Replacer_Sequential", "sequential") : Panel::Tr("Replacer_Random", "random"));
 
         if (Rule.PickAgainEachLoop)
-            Parts.emplace_back("pick again each loop");
+            Parts.emplace_back(Panel::Tr("Replacer_PickAgain", "pick again each loop"));
 
         if (Rule.RecheckWhilePlaying)
-            Parts.emplace_back("recheck while playing");
+            Parts.emplace_back(Panel::Tr("Replacer_Recheck", "recheck while playing"));
 
         if (Rule.BlendSeconds)
-            Parts.push_back(std::format("blend {:g}s", *Rule.BlendSeconds));
+            Parts.push_back(Panel::Fill(Panel::Tr("Replacer_Blend", "blend {}s"), { std::format("{:g}", *Rule.BlendSeconds) }));
 
         if (Rule.Chance)
-            Parts.push_back(std::format("chance {:g}%", *Rule.Chance));
+            Parts.push_back(Panel::Fill(Panel::Tr("Replacer_Chance", "chance {}%"), { std::format("{:g}", *Rule.Chance) }));
 
         if (Rule.Graphs != WeaponConfig::AnimationGraph::All)
         {
@@ -71,7 +71,7 @@ namespace
                     Graphs += (Graphs.empty() ? "" : "/") + std::string{ Name };
             }
 
-            Parts.push_back("graphs " + Graphs);
+            Parts.push_back(Panel::Fill(Panel::Tr("Replacer_Graphs", "graphs {}"), { Graphs }));
         }
 
         std::string Text;
@@ -86,32 +86,34 @@ namespace
     {
         const auto& Rules = WeaponConfig::AnimationRules();
 
-        (void)Client.DrawSectionHeader("Animation Replacer");
+        (void)Client.DrawSectionHeader(Panel::Tr("Page_AnimationReplacer", "Animation Replacer").c_str());
 
         if (!AnimationReplacer::Enabled())
         {
-            Panel::DrawMuted(Client, "No JSON file has a valid animationReplacements rule, so the module is off (it turns on by itself when a rule is loaded).");
+            Panel::DrawMuted(Client,
+                Panel::Tr("Replacer_Off", "No JSON file has a valid animationReplacements rule, so the module is off (it turns on by itself when a rule is loaded)."));
             return;
         }
 
-        (void)dmui::DrawLabeledValue(Client, "Rules", std::format("{}", Rules.size()));
-        (void)dmui::DrawLabeledValue(Client, "Replacement files", std::format("{}", AnimationReplacer::FileCount()));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Replacer_Rules", "Rules"), std::format("{}", Rules.size()));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Replacer_Files", "Replacement files"), std::format("{}", AnimationReplacer::FileCount()));
 
         bool Replacing = !AnimationReplacer::IsPaused();
 
-        if (dmui::ui::Checkbox("Replace animations", &Replacing))
+        if (dmui::ui::Checkbox(std::format("{}###replacing", Panel::Tr("Replacer_Replace", "Replace animations")).c_str(), &Replacing))
             AnimationReplacer::SetPaused(!Replacing);
 
         Panel::DrawMuted(Client,
-            "Turn off to compare with the original animations. Clips already playing keep their file until they start again. "
-            "This switch is not saved: the replacer is on again the next time the game starts.");
+            Panel::Tr("Replacer_Replace_Info",
+                "Turn off to compare with the original animations. Clips already playing keep their file until they start again. "
+                "This switch is not saved: the replacer is on again the next time the game starts."));
     }
 
     void DrawConditions(dmui::Client& Client, const AnimationReplacer::RuleCheck& Check)
     {
         if (Check.Lines.empty())
         {
-            Panel::DrawMuted(Client, "No conditions: the rule always passes.");
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoConditions", "No conditions: the rule always passes."));
             return;
         }
 
@@ -129,46 +131,46 @@ namespace
 
     void DrawWeaponRules(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("Weapon in hand");
+        (void)Client.DrawSectionHeader(Panel::Tr("Common_WeaponInHand", "Weapon in hand").c_str());
 
-        const auto Weapon = Panel::WeaponInHand();
-
-        if (!Weapon)
-        {
-            Panel::DrawMuted(Client, "Equip a weapon to see which rules cover it and which pass right now.");
-            return;
-        }
-
-        const auto  Indices = WeaponConfig::AnimationRulesFor(Weapon->Base, Weapon->Instance);
+        const auto  Weapon = Panel::WeaponInHand();
+        const auto  InHand = Weapon ? *Weapon : Core::EquippedWeapon{};
+        const auto  Indices = WeaponConfig::AnimationRulesFor(InHand.Base, InHand.Instance);
         const auto& Rules = WeaponConfig::AnimationRules();
 
-        (void)dmui::DrawLabeledValue(Client, Panel::FormLabel(*Weapon->Base), Panel::FormOrigin(*Weapon->Base), { .valueStyle = { .tone = dmui::TextTone::kMuted } });
+        if (Weapon)
+            (void)dmui::DrawLabeledValue(Client, Panel::FormLabel(*Weapon->Base), Panel::FormOrigin(*Weapon->Base), { .valueStyle = { .tone = dmui::TextTone::kMuted } });
+        else
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoWeaponGlobal", "No weapon in hand: only global rules (entries without a weapon, keyword or form list) can play."));
 
         if (Indices.empty())
         {
-            Panel::DrawMuted(Client, "No rule covers this weapon.");
+            Panel::DrawMuted(Client, Weapon ? Panel::Tr("Replacer_NoRule", "No rule covers this weapon.") : Panel::Tr("Replacer_NoGlobalRule", "There is no global rule."));
             return;
         }
 
         Panel::DrawMuted(Client,
-            "In the order the replacer tries them: rules for this weapon, then form lists with it, keywords, and form lists with its keywords. "
-            "For each clip, the first rule that passes plays (chance aside, and if its file is in the clip's graph).");
+            Panel::Tr("Replacer_OrderGlobal",
+                "In the order the replacer tries them: rules for this weapon, then form lists with it, keywords, form lists with its keywords, and global rules last. "
+                "For each clip, the first rule that passes plays (chance aside, and if its file is in the clip's graph)."));
 
         std::unordered_set<std::string> Chosen;
 
         for (const auto Index : Indices)
         {
             const auto& Rule = Rules[Index];
-            const auto  Check = AnimationReplacer::CheckRule(Index, *Weapon);
+            const auto  Check = AnimationReplacer::CheckRule(Index, InHand);
             const bool  First = Check.Holds && Chosen.insert(Rule.Clip).second;
-            const auto  Verdict = First ? "plays now" : Check.Holds ? "passes, but an earlier rule wins" : "does not pass";
+            const auto& Verdict = First ? Panel::Tr("Replacer_PlaysNow", "plays now") :
+                                 Check.Holds ? Panel::Tr("Replacer_EarlierWins", "passes, but an earlier rule wins") :
+                                               Panel::Tr("Replacer_DoesNotPass", "does not pass");
 
             dmui::ui::PushID(static_cast<std::int32_t>(Index));
 
             if (dmui::ui::CollapsingHeader(std::format("{}  ->  {}  [{}]###rule", Rule.Clip, FilesOf(Rule), Verdict).c_str()))
             {
-                (void)dmui::DrawLabeledValue(Client, "From", std::format("{}  ({})", Rule.Where, WeaponConfig::AnimationRuleTarget(Index)));
-                (void)dmui::DrawLabeledValue(Client, "Options", OptionsOf(Rule));
+                (void)dmui::DrawLabeledValue(Client, Panel::Tr("Column_From", "From"), std::format("{}  ({})", Rule.Where, WeaponConfig::AnimationRuleTarget(Index)));
+                (void)dmui::DrawLabeledValue(Client, Panel::Tr("Replacer_Options", "Options"), OptionsOf(Rule));
                 DrawConditions(Client, Check);
                 dmui::ui::Spacing();
             }
@@ -179,22 +181,22 @@ namespace
 
     void DrawRecent(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("Last played");
+        (void)Client.DrawSectionHeader(Panel::Tr("Replacer_LastPlayed", "Last played").c_str());
 
         const auto Plays = AnimationReplacer::RecentPlays();
 
         if (Plays.empty())
         {
-            Panel::DrawMuted(Client, "No clip that a rule covers has started yet.");
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoPlays", "No clip that a rule covers has started yet."));
             return;
         }
 
         if (!dmui::ui::BeginTable("replacer-recent", 3, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn("Clip", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("Played", dmui::ui::TableColumnFlags::kWidthStretch, 2.2f);
-        dmui::ui::TableSetupColumn("When", dmui::ui::TableColumnFlags::kWidthFixed, 90.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Clip").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Played", "Played").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 2.2f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_When", "When").c_str(), dmui::ui::TableColumnFlags::kWidthFixed, 90.0f);
         dmui::ui::TableHeadersRow();
 
         for (const auto& Play : Plays)
@@ -207,7 +209,7 @@ namespace
             (void)dmui::ui::TableSetColumnIndex(1);
 
             if (Play.File.empty())
-                Panel::DrawMuted(Client, "the original (no rule passed)");
+                Panel::DrawMuted(Client, Panel::Tr("Replacer_Original", "the original (no rule passed)"));
             else
             {
                 dmui::ui::TextUnformatted(Play.File.c_str());
@@ -215,7 +217,7 @@ namespace
             }
 
             (void)dmui::ui::TableSetColumnIndex(2);
-            Panel::DrawMuted(Client, std::format("{:.0f}s ago", Play.SecondsAgo));
+            Panel::DrawMuted(Client, Panel::Fill(Panel::Tr("Replacer_SecondsAgo", "{}s ago"), { std::format("{:.0f}", Play.SecondsAgo) }));
         }
 
         dmui::ui::EndTable();
@@ -226,12 +228,15 @@ namespace
         const auto& Rules = WeaponConfig::AnimationRules();
         const auto& Skipped = WeaponConfig::SkippedAnimationRules();
 
-        if (!dmui::ui::CollapsingHeader(std::format("All rules ({} loaded, {} skipped)###all-rules", Rules.size(), Skipped.size()).c_str()))
+        const auto Header = Panel::Fill(Panel::Tr("Replacer_AllRules", "All rules ({} loaded, {} skipped)"), { std::to_string(Rules.size()), std::to_string(Skipped.size()) });
+
+        if (!dmui::ui::CollapsingHeader((Header + "###all-rules").c_str()))
             return;
 
         if (!Skipped.empty())
         {
-            (void)dmui::DrawStyledText(Client, "Skipped (the reason is in MWB.log, on the line that starts with the same text; search it on the Log page):",
+            (void)dmui::DrawStyledText(Client,
+                Panel::Tr("Replacer_Skipped", "Skipped (the reason is in MWB.log, on the line that starts with the same text; search it on the Log page):"),
                 { .tone = dmui::TextTone::kWarning, .wrapped = true });
 
             for (const auto& Where : Skipped)
@@ -243,10 +248,10 @@ namespace
         if (Rules.empty() || !dmui::ui::BeginTable("replacer-all", 4, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn("Clip", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("Plays", dmui::ui::TableColumnFlags::kWidthStretch, 1.8f);
-        dmui::ui::TableSetupColumn("For", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("Where", dmui::ui::TableColumnFlags::kWidthStretch, 1.4f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Clip").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Plays", "Plays").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.8f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_For", "For").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Where", "Where").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.4f);
         dmui::ui::TableHeadersRow();
 
         dmui::ui::ListClipper Clipper;

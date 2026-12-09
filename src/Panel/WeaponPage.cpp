@@ -19,20 +19,20 @@
 
 namespace
 {
-    [[nodiscard]] const char* TypeLabel(const RE::TESObjectWEAP& Base)
+    [[nodiscard]] const std::string& TypeLabel(const RE::TESObjectWEAP& Base)
     {
         const auto Type = Base.weaponData.type.get();
 
         if (Type == RE::WEAPON_TYPE::kGun)
-            return "Gun";
+            return Panel::Tr("WeaponType_Gun", "Gun");
 
         if (Type == RE::WEAPON_TYPE::kGrenade || Type == RE::WEAPON_TYPE::kMine)
-            return "Thrown";
+            return Panel::Tr("WeaponType_Thrown", "Thrown");
 
         if (Type == RE::WEAPON_TYPE::kHandToHand)
-            return "Unarmed";
+            return Panel::Tr("WeaponType_Unarmed", "Unarmed");
 
-        return "Melee";
+        return Panel::Tr("WeaponType_Melee", "Melee");
     }
 
     [[nodiscard]] const RE::TESAmmo* AmmoOf(const Core::EquippedWeapon& Weapon)
@@ -48,18 +48,20 @@ namespace
 
     void DrawLive(dmui::Client& Client, RE::PlayerCharacter& Player, const Core::EquippedWeapon& Weapon)
     {
-        (void)Client.DrawSectionHeader("Right now");
+        (void)Client.DrawSectionHeader(Panel::Tr("Weapon_RightNow", "Right now").c_str());
 
         const auto& Data = Weapon.Instance ? *Weapon.Instance : Weapon.Base->weaponData;
 
-        (void)dmui::DrawLabeledValue(Client, "Type", TypeLabel(*Weapon.Base));
-        (void)dmui::DrawLabeledValue(Client, "Camera", Player.Is3rdPersonVisible() ? "Third person" : "First person");
-        (void)dmui::DrawLabeledValue(Client, "Gun state", Panel::GunStateLabel(Core::GetGunState(&Player)));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Weapon_Type", "Type"), TypeLabel(*Weapon.Base));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Weapon_Camera", "Camera"),
+            Player.Is3rdPersonVisible() ? Panel::Tr("Common_ThirdPerson", "Third person") : Panel::Tr("Common_FirstPerson", "First person"));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_GunState", "Gun state"), Panel::GunStateLabel(Core::GetGunState(&Player)));
 
         if (Weapon.Base->weaponData.type.get() != RE::WEAPON_TYPE::kGun)
             return;
 
-        (void)dmui::DrawLabeledValue(Client, "Fire mode", Data.flags.any(RE::WEAPON_FLAGS::kAutomatic) ? "Automatic" : "Semi-automatic");
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_FireMode", "Fire mode"),
+            Data.flags.any(RE::WEAPON_FLAGS::kAutomatic) ? Panel::Tr("Common_Automatic", "Automatic") : Panel::Tr("Common_SemiAutomatic", "Semi-automatic"));
 
         const auto Ammo = AmmoOf(Weapon);
 
@@ -72,20 +74,21 @@ namespace
 
         const auto Reserve = Owned > Loaded ? Owned - Loaded : 0u;
 
-        (void)dmui::DrawLabeledValue(Client, "Ammo", Panel::FormLabel(*Ammo));
-        (void)dmui::DrawLabeledValue(Client, "Magazine", std::format("{} / {}  ({} in reserve)", Loaded, Data.ammoCapacity, Reserve));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Weapon_Ammo", "Ammo"), Panel::FormLabel(*Ammo));
+        (void)dmui::DrawLabeledValue(Client, Panel::Tr("Common_Magazine", "Magazine"),
+            Panel::Fill(Panel::Tr("Weapon_MagazineValue", "{} / {}  ({} in reserve)"), { std::to_string(Loaded), std::to_string(Data.ammoCapacity), std::to_string(Reserve) }));
     }
 
     void DrawKeywords(dmui::Client& Client, const Core::EquippedWeapon& Weapon)
     {
-        (void)Client.DrawSectionHeader("Keywords that matter");
-        Panel::DrawMuted(Client, "The weapon's Anims keywords and the keywords any JSON entry or exclusion uses.");
+        (void)Client.DrawSectionHeader(Panel::Tr("Weapon_Keywords", "Keywords that matter").c_str());
+        Panel::DrawMuted(Client, Panel::Tr("Weapon_Keywords_Info", "The weapon's Anims keywords and the keywords any JSON entry or exclusion uses."));
 
         const auto Keywords = WeaponConfig::TargetKeywords(Weapon.Base, Weapon.Instance);
 
         if (Keywords.empty())
         {
-            Panel::DrawMuted(Client, "None.");
+            Panel::DrawMuted(Client, Panel::Tr("Common_None", "None."));
             return;
         }
 
@@ -95,15 +98,15 @@ namespace
 
     void DrawFeatureTable(dmui::Client& Client, const Core::EquippedWeapon& Weapon)
     {
-        (void)Client.DrawSectionHeader("Features");
-        Panel::DrawMuted(Client, "Which JSON file and entry turn each feature on for this weapon. Exclude features on Tools > Exclusions.");
+        (void)Client.DrawSectionHeader(Panel::Tr("Page_Features", "Features").c_str());
+        Panel::DrawMuted(Client, Panel::Tr("Weapon_Features_Info", "Which JSON file and entry turn each feature on for this weapon. Exclude features on Tools > Exclusions."));
 
         if (!dmui::ui::BeginTable("weapon-in-hand-features", 3, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn("Feature", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("State", dmui::ui::TableColumnFlags::kWidthStretch, 0.7f);
-        dmui::ui::TableSetupColumn("From", dmui::ui::TableColumnFlags::kWidthStretch, 2.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Feature", "Feature").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_State", "State").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 0.7f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_From", "From").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 2.0f);
         dmui::ui::TableHeadersRow();
 
         for (const auto& Report : WeaponConfig::Report(Weapon.Base, Weapon.Instance))
@@ -125,12 +128,13 @@ namespace
 
     void DrawReplacements(dmui::Client& Client, const Core::EquippedWeapon& Weapon)
     {
-        (void)Client.DrawSectionHeader("Animation replacer");
+        (void)Client.DrawSectionHeader(Panel::Tr("Common_AnimationReplacer", "Animation replacer").c_str());
 
         const auto Rules = WeaponConfig::AnimationRulesFor(Weapon.Base, Weapon.Instance);
 
-        Panel::DrawMuted(Client, Rules.empty() ? "No animationReplacements rule covers this weapon."s :
-                                                 std::format("{} rule(s) cover this weapon. See Authors > Animation Replacer for which pass right now.", Rules.size()));
+        Panel::DrawMuted(Client, Rules.empty() ? Panel::Tr("Weapon_NoRules", "No animationReplacements rule covers this weapon.") :
+                                                 Panel::Fill(Panel::Tr("Weapon_Rules", "{} rule(s) cover this weapon. See Authors > Animation Replacer for which pass right now."),
+                                                     { std::to_string(Rules.size()) }));
     }
 }
 
@@ -138,15 +142,16 @@ namespace Panel
 {
     void DrawWeapon(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("Weapon in hand");
+        (void)Client.DrawSectionHeader(Tr("Common_WeaponInHand", "Weapon in hand").c_str());
 
         bool Overlay = OverlayShown();
 
-        if (dmui::ui::Checkbox("Show the debug overlay", &Overlay))
+        if (dmui::ui::Checkbox(std::format("{}###overlay", Tr("Weapon_ShowOverlay", "Show the debug overlay")).c_str(), &Overlay))
             SetOverlayShown(Overlay);
 
-        DrawMuted(Client, "Clips playing, animation replacements and animation events, on screen while you play. "
-                          "It also has a hotkey, Debug overlay, in Dear Modding UI's hotkey manager.");
+        DrawMuted(Client, Tr("Weapon_ShowOverlay_Info",
+                              "Clips playing, animation replacements and animation events, on screen while you play. "
+                              "It also has a hotkey, Debug overlay, in Dear Modding UI's hotkey manager."));
         dmui::ui::Spacing();
 
         const auto Player = RE::PlayerCharacter::GetSingleton();
@@ -154,7 +159,7 @@ namespace Panel
 
         if (!Player || !Weapon)
         {
-            DrawMuted(Client, "Equip a weapon to see what Modern Weapon Behavior reads for it.");
+            DrawMuted(Client, Tr("Weapon_NoWeapon", "Equip a weapon to see what Modern Weapon Behavior reads for it."));
             return;
         }
 

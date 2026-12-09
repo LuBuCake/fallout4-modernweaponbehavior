@@ -68,7 +68,12 @@ namespace WeaponActions
         if (Known == Events.end())
             return false;
 
-        const auto Weapon = Core::GetEquippedWeapon(RE::PlayerCharacter::GetSingleton());
+        const auto Player = RE::PlayerCharacter::GetSingleton();
+        std::optional<Core::EquippedWeapon> Weapon;
+
+        if (!Core::TryGetEquippedWeapon(Player, Weapon))
+            Weapon = Core::GetEquippedWeapon(Player);
+
         const bool Allowed = Weapon && WeaponConfig::MatchAction(Known->second, Weapon->Base, Weapon->Instance).has_value();
 
         if (!Allowed && Settings::VerboseLog())
@@ -91,7 +96,7 @@ namespace WeaponActions
         const auto Weapon = Core::GetEquippedWeapon(RE::PlayerCharacter::GetSingleton());
         const auto Rule = Weapon ? WeaponConfig::MatchAction(Known->Action, Weapon->Base, Weapon->Instance) : std::nullopt;
 
-        if (!Rule || !Rule->Empty)
+        if (!Rule || !Rule->Empty || !Weapon->Data || Weapon->Base->weaponData.type.get() != RE::WEAPON_TYPE::kGun)
             return nullptr;
 
         const auto Loaded = Weapon->Data->ammoCount;

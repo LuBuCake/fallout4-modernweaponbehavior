@@ -37,6 +37,7 @@
 #include "Hooks/SubgraphAnimationHook.h"
 #include "Hooks/UpdateAnimationHook.h"
 #include "Melee/HoldBlock.h"
+#include "Movement/CrouchCollision.h"
 #include "Panel/Panel.h"
 #include "Papyrus/Papyrus.h"
 #include "Reload/BoltChargeResync.h"
@@ -59,6 +60,7 @@
 #include "Weapon/ScopeSway.h"
 #include "Weapon/SlideLock.h"
 #include "Weapon/WeaponGraphSights.h"
+#include "Weapon/ViewmodelZoom.h"
 #include "Weapon/WeaponBones.h"
 
 namespace
@@ -135,10 +137,12 @@ namespace Core
         BulletInChamber::Install();
         ManualReload::Install();
         ScopeSway::Install();
+        ViewmodelZoom::Install();
         HoldBlock::Install();
         SprintFire::Install();
         TacticalSprint::Install();
         Slide::Install();
+        CrouchCollision::Install();
         SprintSpeeds::Install();
         WeaponHUD::Install();
     }
@@ -166,6 +170,7 @@ namespace Core
         HoldBlock::Reset();
         SprintFire::Reset();
         TacticalSprint::Reset();
+        CrouchCollision::Reset();
         Slide::Reset();
         AimAfterLoad::Reset();
     }

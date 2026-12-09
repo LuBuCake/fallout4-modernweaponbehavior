@@ -24,22 +24,22 @@ namespace
 
     constexpr int WeaponLockTries = 50;
 
-    constexpr std::array<std::pair<Feature, const char*>, 15> FeatureLabels{ {
-        { Feature::LoopedReload, "Looped reload" },
-        { Feature::SprintTransitions, "Sprint transitions" },
-        { Feature::SightedReload, "Sighted reload" },
-        { Feature::TacticalReload, "Tactical reload" },
-        { Feature::Inspect, "Inspect" },
-        { Feature::AmmoCheck, "Ammo check" },
-        { Feature::SpecialAttack, "Special attack" },
-        { Feature::SlideLock, "Slide lock" },
-        { Feature::FireModeSwitch, "Fire mode switch" },
-        { Feature::BulletInChamber, "Bullet in the chamber" },
-        { Feature::DropUnspentAmmo, "Drop unspent ammo" },
-        { Feature::AimDownSight, "Aim in and aim out" },
-        { Feature::ManualReload, "Manual reload" },
-        { Feature::Slide, "Slide" },
-        { Feature::FireLast, "Last shot" },
+    constexpr std::array<std::pair<Feature, Panel::Text>, 15> FeatureLabels{ {
+        { Feature::LoopedReload, Panel::Loc("Feature_LoopedReload", "Looped reload") },
+        { Feature::SprintTransitions, Panel::Loc("Feature_SprintTransitions", "Sprint transitions") },
+        { Feature::SightedReload, Panel::Loc("Feature_SightedReload", "Sighted reload") },
+        { Feature::TacticalReload, Panel::Loc("Feature_TacticalReload", "Tactical reload") },
+        { Feature::Inspect, Panel::Loc("Feature_Inspect", "Inspect") },
+        { Feature::AmmoCheck, Panel::Loc("Feature_AmmoCheck", "Ammo check") },
+        { Feature::SpecialAttack, Panel::Loc("Feature_SpecialAttack", "Special attack") },
+        { Feature::SlideLock, Panel::Loc("Feature_SlideLock", "Slide lock") },
+        { Feature::FireModeSwitch, Panel::Loc("Feature_FireModeSwitch", "Fire mode switch") },
+        { Feature::BulletInChamber, Panel::Loc("Feature_BulletInChamber", "Bullet in the chamber") },
+        { Feature::DropUnspentAmmo, Panel::Loc("Feature_DropUnspentAmmo", "Drop unspent ammo") },
+        { Feature::AimDownSight, Panel::Loc("Feature_AimDownSight", "Aim in and aim out") },
+        { Feature::ManualReload, Panel::Loc("Feature_ManualReload", "Manual reload") },
+        { Feature::Slide, Panel::Loc("Feature_Slide", "Slide") },
+        { Feature::FireLast, Panel::Loc("Feature_FireLast", "Last shot") },
     } };
 }
 
@@ -50,25 +50,25 @@ namespace Panel
         switch (State)
         {
         case RE::GUN_STATE::kDrawn:
-            return "Drawn";
+            return Tr("GunState_Drawn", "Drawn").c_str();
         case RE::GUN_STATE::kRelaxed:
-            return "Relaxed (lowered)";
+            return Tr("GunState_Relaxed", "Relaxed (lowered)").c_str();
         case RE::GUN_STATE::kBlocked:
-            return "Blocked";
+            return Tr("GunState_Blocked", "Blocked").c_str();
         case RE::GUN_STATE::kAlert:
-            return "Alert";
+            return Tr("GunState_Alert", "Alert").c_str();
         case RE::GUN_STATE::kReloading:
-            return "Reloading";
+            return Tr("GunState_Reloading", "Reloading").c_str();
         case RE::GUN_STATE::kThrowing:
-            return "Throwing";
+            return Tr("GunState_Throwing", "Throwing").c_str();
         case RE::GUN_STATE::kSighted:
-            return "Aiming";
+            return Tr("GunState_Aiming", "Aiming").c_str();
         case RE::GUN_STATE::kFire:
-            return "Firing";
+            return Tr("GunState_Firing", "Firing").c_str();
         case RE::GUN_STATE::kFireSighted:
-            return "Firing while aiming";
+            return Tr("GunState_FiringAiming", "Firing while aiming").c_str();
         default:
-            return "Unknown";
+            return Tr("GunState_Unknown", "Unknown").c_str();
         }
     }
 
@@ -126,9 +126,9 @@ namespace Panel
 
     std::string FeatureLabel(Feature Which)
     {
-        const auto Known = std::ranges::find(FeatureLabels, Which, &std::pair<Feature, const char*>::first);
+        const auto Known = std::ranges::find(FeatureLabels, Which, &std::pair<Feature, Text>::first);
 
-        return Known != FeatureLabels.end() ? Known->second : std::string{ WeaponConfig::FeatureKey(Which) };
+        return Known != FeatureLabels.end() ? Tr(Known->second) : std::string{ WeaponConfig::FeatureKey(Which) };
     }
 
     const char* StateLabel(FeatureState State)
@@ -136,15 +136,15 @@ namespace Panel
         switch (State)
         {
         case FeatureState::On:
-            return "On";
+            return Tr("Common_On", "On").c_str();
         case FeatureState::ExcludedByPlayer:
-            return "Excluded by you";
+            return Tr("State_ExcludedByYou", "Excluded by you").c_str();
         case FeatureState::ExcludedByMod:
-            return "Excluded by a mod";
+            return Tr("State_ExcludedByMod", "Excluded by a mod").c_str();
         case FeatureState::OptionOff:
-            return "Off";
+            return Tr("Common_Off", "Off").c_str();
         default:
-            return "Not used";
+            return Tr("State_NotUsed", "Not used").c_str();
         }
     }
 
@@ -169,18 +169,18 @@ namespace Panel
         switch (Report.Kind)
         {
         case SourceKind::Weapon:
-            What = "this weapon";
+            What = Tr("Source_ThisWeapon", "this weapon");
             break;
         case SourceKind::Keyword:
-            What = "keyword " + Report.Name;
+            What = Fill(Tr("Source_Keyword", "keyword {}"), { Report.Name });
             break;
         case SourceKind::FormList:
-            What = "form list " + Report.Name;
+            What = Fill(Tr("Source_FormList", "form list {}"), { Report.Name });
             break;
         case SourceKind::EveryGun:
-            return "every gun (player option)";
+            return Tr("Source_EveryGun", "every gun (player option)");
         case SourceKind::PlayerOption:
-            return "player option";
+            return Tr("Source_PlayerOption", "player option");
         default:
             return {};
         }

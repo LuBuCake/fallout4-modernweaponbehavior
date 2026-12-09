@@ -51,7 +51,8 @@ namespace Settings
         SlideSteerResistance,
         TacticalSprintOnlyDrains,
         TacticalSprintRegen,
-        HoldBreathRecenterTime,
+        HoldBreathCenters,
+        ViewmodelZoomMatchesWorld,
 
         Count
     };
@@ -150,5 +151,7 @@ namespace Settings
 
     [[nodiscard]] float TacticalSprintRegen();
 
-    [[nodiscard]] float HoldBreathRecenterTime();
+    [[nodiscard]] bool HoldBreathCenters();
+
+    [[nodiscard]] bool ViewmodelZoomMatchesWorld();
 }

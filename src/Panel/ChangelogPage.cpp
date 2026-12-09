@@ -21,7 +21,7 @@ namespace Panel
 {
     void DrawChangelog(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("Changelog");
+        (void)Client.DrawSectionHeader(Tr("Page_Changelog", "Changelog").c_str());
 
         std::string_view Current;
         bool             Open = false;

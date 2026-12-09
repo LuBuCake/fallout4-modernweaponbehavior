@@ -25,7 +25,7 @@ namespace
 
     [[nodiscard]] std::string TargetLabel(const RE::TESForm& Form, bool IsWeapon)
     {
-        return IsWeapon ? "This weapon"s : "Keyword " + Panel::FormLabel(Form);
+        return IsWeapon ? Panel::Tr("Exclusions_ThisWeapon", "This weapon") : Panel::Fill(Panel::Tr("Exclusions_Keyword", "Keyword {}"), { Panel::FormLabel(Form) });
     }
 
     [[nodiscard]] bool CanToggle(FeatureState State)
@@ -35,19 +35,20 @@ namespace
 
     void DrawWeaponInHand(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("Weapon in hand");
+        (void)Client.DrawSectionHeader(Panel::Tr("Common_WeaponInHand", "Weapon in hand").c_str());
 
         const auto Weapon = Panel::WeaponInHand();
 
         if (!Weapon)
         {
-            Panel::DrawMuted(Client, "Equip a weapon to see what Modern Weapon Behavior does with it.");
+            Panel::DrawMuted(Client, Panel::Tr("Exclusions_NoWeapon", "Equip a weapon to see what Modern Weapon Behavior does with it."));
             return;
         }
 
         (void)dmui::DrawLabeledValue(Client, Panel::FormLabel(*Weapon->Base), Panel::FormOrigin(*Weapon->Base), { .valueStyle = { .tone = dmui::TextTone::kMuted } });
         (void)dmui::DrawStyledText(Client,
-            "Exclude a feature to take it away from this weapon, or from every weapon with the chosen keyword. It applies at once; Restore brings it back.",
+            Panel::Tr("Exclusions_About",
+                "Exclude a feature to take it away from this weapon, or from every weapon with the chosen keyword. It applies at once; Restore brings it back."),
             { .tone = dmui::TextTone::kMuted, .wrapped = true });
         dmui::ui::Spacing();
 
@@ -58,7 +59,7 @@ namespace
 
         ChosenTarget = std::min(ChosenTarget, Targets.size() - 1);
 
-        if (dmui::ui::BeginCombo("Exclude for", TargetLabel(*Targets[ChosenTarget], ChosenTarget == 0).c_str()))
+        if (dmui::ui::BeginCombo(std::format("{}###exclude-for", Panel::Tr("Exclusions_ExcludeFor", "Exclude for")).c_str(), TargetLabel(*Targets[ChosenTarget], ChosenTarget == 0).c_str()))
         {
             for (std::size_t Index = 0; Index < Targets.size(); ++Index)
             {
@@ -78,9 +79,9 @@ namespace
         if (!dmui::ui::BeginTable("weapon-features", 4, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn("Feature", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("State", dmui::ui::TableColumnFlags::kWidthStretch, 0.7f);
-        dmui::ui::TableSetupColumn("From", dmui::ui::TableColumnFlags::kWidthStretch, 1.6f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Feature", "Feature").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_State", "State").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 0.7f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_From", "From").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.6f);
         dmui::ui::TableSetupColumn("", dmui::ui::TableColumnFlags::kWidthFixed, 90.0f);
         dmui::ui::TableHeadersRow();
 
@@ -102,7 +103,7 @@ namespace
 
             if (CanToggle(Report.State))
             {
-                if (dmui::ui::Button(Report.State == FeatureState::ExcludedByPlayer ? "Restore" : "Exclude", { -1.0f, 0.0f }))
+                if (dmui::ui::Button(std::format("{}###toggle", Report.State == FeatureState::ExcludedByPlayer ? Panel::Tr("Exclusions_Restore", "Restore") : Panel::Tr("Exclusions_Exclude", "Exclude")).c_str(), { -1.0f, 0.0f }))
                     WeaponConfig::TogglePlayerExclusion(Targets[ChosenTarget], Report.Which, Weapon->Base, Weapon->Instance);
             }
 
@@ -114,21 +115,21 @@ namespace
 
     void DrawMine(dmui::Client& Client)
     {
-        (void)Client.DrawSectionHeader("My exclusions");
+        (void)Client.DrawSectionHeader(Panel::Tr("Exclusions_Mine", "My exclusions").c_str());
 
         const auto Mine = WeaponConfig::PlayerExclusions();
 
         if (Mine.empty())
         {
-            (void)dmui::DrawStyledText(Client, "You have not excluded anything yet.", { .tone = dmui::TextTone::kMuted, .wrapped = true });
+            (void)dmui::DrawStyledText(Client, Panel::Tr("Exclusions_None", "You have not excluded anything yet."), { .tone = dmui::TextTone::kMuted, .wrapped = true });
             return;
         }
 
         if (!dmui::ui::BeginTable("my-exclusions", 3, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn("Weapon or keyword", dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
-        dmui::ui::TableSetupColumn("Excluded features (click to restore one)", dmui::ui::TableColumnFlags::kWidthStretch, 2.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Exclusions_ColumnTarget", "Weapon or keyword").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Exclusions_ColumnFeatures", "Excluded features (click to restore one)").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 2.0f);
         dmui::ui::TableSetupColumn("", dmui::ui::TableColumnFlags::kWidthFixed, 90.0f);
         dmui::ui::TableHeadersRow();
 
@@ -142,8 +143,8 @@ namespace
             dmui::ui::TableNextRow();
 
             (void)dmui::ui::TableSetColumnIndex(0);
-            const auto Label = Entry.Form ? Panel::FormLabel(*Entry.Form) : std::format("0x{:06X} (plugin not loaded)", Entry.LocalID);
-            dmui::ui::TextUnformatted((Entry.Keyword ? "Keyword " + Label : Label).c_str());
+            const auto Label = Entry.Form ? Panel::FormLabel(*Entry.Form) : Panel::Fill(Panel::Tr("Exclusions_PluginNotLoaded", "{} (plugin not loaded)"), { std::format("0x{:06X}", Entry.LocalID) });
+            dmui::ui::TextUnformatted((Entry.Keyword ? Panel::Fill(Panel::Tr("Exclusions_Keyword", "Keyword {}"), { Label }) : Label).c_str());
             (void)dmui::DrawStyledText(Client, std::format("{} 0x{:06X}", Entry.Plugin, Entry.LocalID), { .tone = dmui::TextTone::kMuted });
 
             (void)dmui::ui::TableSetColumnIndex(1);
@@ -165,7 +166,7 @@ namespace
 
             (void)dmui::ui::TableSetColumnIndex(2);
 
-            if (dmui::ui::Button("Remove all", { -1.0f, 0.0f }))
+            if (dmui::ui::Button(std::format("{}###remove-all", Panel::Tr("Exclusions_RemoveAll", "Remove all")).c_str(), { -1.0f, 0.0f }))
                 Removal = { Index, std::nullopt };
 
             dmui::ui::PopID();

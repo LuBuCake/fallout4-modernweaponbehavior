@@ -39,6 +39,7 @@ namespace
 
     constexpr float SteadyEventWindow = 0.25f;
     constexpr float SteadyOutOfSightsWindow = 1.5f;
+    constexpr float CenterTime = 0.5f;
 
     enum class Sight : std::uint8_t
     {
@@ -58,13 +59,13 @@ namespace
     std::atomic<bool> SteadyReleased{ false };
 
     bool Holding{ false };
-    std::atomic<bool> PinSightedIdle{ false };
-    std::atomic<bool> PinWobble{ false };
+    float CenterProgress{ 0.0f };
+    std::atomic<float> WobbleScale{ 1.0f };
     float OutOfSightsFor{ 0.0f };
     float SteadyEventFor{ 0.0f };
     bool STSChecked{ false };
 
-    std::atomic<bool> SightedEntered{ false };
+    std::atomic<bool> SightedIdleEntered{ false };
 
     [[nodiscard]] bool TagIs(const RE::BSFixedString& Tag, std::string_view Name)
     {
@@ -290,7 +291,7 @@ namespace
         const bool Scope3D = CurrentSight == Sight::Scope3D;
         Sync(Player, Variable, Scope3D && IsFirstPerson ? 1 : 0);
 
-        if (SightedEntered.exchange(false))
+        if (SightedIdleEntered.exchange(false))
             SteadyEventFor = SteadyEventWindow;
 
         if (SteadyEventFor <= 0.0f)
@@ -311,6 +312,21 @@ namespace
             if (Settings::VerboseLog())
                 REX::INFO("Aim sway: sighted idle held still");
         }
+    }
+
+    void TickCenter(RE::PlayerCharacter* Player, float Delta)
+    {
+        const bool Centering = Settings::HoldBreathCenters() && (Holding || (Player->usingScopeWithOverlay && Player->steadyingWeapon));
+        const float Previous = CenterProgress;
+        const float Step = Delta / CenterTime;
+
+        CenterProgress = std::clamp(CenterProgress + (Centering ? Step : -Step), 0.0f, 1.0f);
+
+        const float Eased = CenterProgress * CenterProgress * (3.0f - 2.0f * CenterProgress);
+        WobbleScale = 1.0f - Eased;
+
+        if (Settings::VerboseLog() && Previous != CenterProgress && (CenterProgress == 1.0f || CenterProgress == 0.0f))
+            REX::INFO("Aim sway: {}", CenterProgress == 1.0f ? "centered (sway weight 0)" : "sway weight back to 1");
     }
 
     [[nodiscard]] float SightWobble(RE::PlayerCharacter* Player)
@@ -355,7 +371,7 @@ namespace
             else if (CurrentSight == Sight::VanillaScope && !Settings::AimWobbleVanillaScopes())
                 Written = 0.0f;
 
-            return Original(Holder, Variable, Written);
+            return Original(Holder, Variable, Written * WobbleScale.load(std::memory_order_relaxed));
         }
 
         inline static REL::Relocation<decltype(Thunk)> Original;
@@ -486,20 +502,15 @@ namespace ScopeSway
 
         TickBreath(Player, Delta, OwnSway(Player));
 
-        const bool Pin = Holding && (CurrentSight == Sight::NoScope || CurrentSight == Sight::Scope3D);
-
-        PinWobble = Pin && CurrentSight == Sight::NoScope;
-
-        if (Pin != PinSightedIdle.exchange(Pin) && Settings::VerboseLog())
-            REX::INFO("Aim sway: sighted idle {}", Pin ? "held at its first frame" : "free again");
+        TickCenter(Player, Delta);
 
         TickSteadyIdle(Player, Delta);
     }
 
     void OnAnimationEvent(const RE::BSFixedString& Tag)
     {
-        if (!Tag.empty() && TagIs(Tag, "sightedStateEnter"sv))
-            SightedEntered = true;
+        if (!Tag.empty() && (TagIs(Tag, "sightedStateEnter"sv) || TagIs(Tag, "initiateStart"sv)))
+            SightedIdleEntered = true;
     }
 
     void OnButton(const RE::ButtonEvent& Event)
@@ -596,29 +607,18 @@ namespace ScopeSway
             StopHolding(Player, false, "loading a save");
 
         Holding = false;
-        PinSightedIdle = false;
-        PinWobble = false;
+        CenterProgress = 0.0f;
+        WobbleScale = 1.0f;
         OutOfSightsFor = 0.0f;
         SteadyEventFor = 0.0f;
         STSChecked = false;
         SteadyHeld = false;
         SteadyPressed = false;
         SteadyReleased = false;
-        SightedEntered = false;
+        SightedIdleEntered = false;
         LastBase = nullptr;
         LastInstance = nullptr;
         CurrentSight = Sight::None;
         CurrentStabilityPenalty = 0.0f;
     }
-
-    bool HoldsSightedIdle()
-    {
-        return PinSightedIdle.load(std::memory_order_relaxed);
-    }
-
-    bool HoldsWobble()
-    {
-        return PinWobble.load(std::memory_order_relaxed);
-    }
-
 }

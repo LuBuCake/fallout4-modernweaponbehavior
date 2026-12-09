@@ -42,11 +42,11 @@ namespace
         { "SlideLock", "bEnabled", true, 1.0f, 0.0f, 1.0f },
         { "FireModeSwitch", "bEnabled", true, 1.0f, 0.0f, 1.0f },
         { "FireModeSwitch", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
-        { "WeaponHUD", "bEnabled", true, 1.0f, 0.0f, 1.0f },
+        { "WeaponHUD", "bShow", true, 0.0f, 0.0f, 1.0f },
         { "AmmoCheck", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
         { "ThirdPersonSprintFOV", "bEnabled", true, 1.0f, 0.0f, 1.0f },
         { "AimWobble", "bVanillaScopes", true, 1.0f, 0.0f, 1.0f },
-        { "AimWobble", "b3DScopes", true, 1.0f, 0.0f, 1.0f },
+        { "AimWobble", "bSway3DScopes", true, 0.0f, 0.0f, 1.0f },
         { "AimWobble", "bNoScope", true, 0.0f, 0.0f, 1.0f },
         { "HoldBlock", "bEnabled", true, 0.0f, 0.0f, 1.0f },
         { "FireWhileSprinting", "bEnabled", true, 0.0f, 0.0f, 1.0f },
@@ -67,7 +67,20 @@ namespace
         { "Slide", "fSteerResistance", false, 0.5f, 0.0f, 1.0f },
         { "TacticalSprint", "bOnlyTacticalDrains", true, 0.0f, 0.0f, 1.0f },
         { "TacticalSprint", "fSprintRegenMult", false, 0.33f, 0.0f, 1.0f },
-        { "AimWobble", "fHoldBreathRecenterTime", false, 0.25f, 0.0f, 0.5f },
+        { "AimWobble", "bHoldBreathCenters", true, 0.0f, 0.0f, 1.0f },
+        { "AimFOV", "bViewmodelZoomMatchesWorld", true, 1.0f, 0.0f, 1.0f },
+    } };
+
+    struct RetiredKey
+    {
+        const char* Section;
+        const char* Key;
+    };
+
+    constexpr std::array<RetiredKey, 3> RetiredKeys{ {
+        { "WeaponHUD", "bEnabled" },
+        { "AimWobble", "b3DScopes" },
+        { "AimWobble", "fHoldBreathRecenterTime" },
     } };
 
     constexpr float SameValue = 0.0001f;
@@ -146,6 +159,9 @@ namespace
             else
                 Ini.SetValue(Known.Section, Known.Key, Text(Index, Value).c_str());
         }
+
+        for (const auto& Retired : RetiredKeys)
+            Ini.Delete(Retired.Section, Retired.Key, true);
 
         if (Ini.SaveFile(CustomFile) < 0)
             REX::WARN("Settings: cannot write {}", CustomFile);
@@ -418,8 +434,13 @@ namespace Settings
         return GetNumber(Option::TacticalSprintRegen);
     }
 
-    float HoldBreathRecenterTime()
+    bool HoldBreathCenters()
     {
-        return GetNumber(Option::HoldBreathRecenterTime);
+        return GetToggle(Option::HoldBreathCenters);
+    }
+
+    bool ViewmodelZoomMatchesWorld()
+    {
+        return GetToggle(Option::ViewmodelZoomMatchesWorld);
     }
 }
