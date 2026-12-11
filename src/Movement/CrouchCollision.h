@@ -21,6 +21,8 @@ namespace CrouchCollision
 
     void Tick(RE::PlayerCharacter* Player);
 
+    void Step(RE::PlayerCharacter* Player);
+
     [[nodiscard]] bool RefuseStand(RE::PlayerCharacter* Player, std::string_view Button);
 
     void Reset();

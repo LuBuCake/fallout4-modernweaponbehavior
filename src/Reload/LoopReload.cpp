@@ -35,12 +35,14 @@ namespace
     constexpr std::string_view ReloadTag = "MWB_Reload"sv;
     constexpr std::string_view InsertShellPayload = "InsertShell"sv;
     constexpr std::string_view CallLoopPayload = "CallLoop"sv;
+    constexpr std::string_view RemoveShellPayload = "RemoveShell"sv;
 
     enum class Mark
     {
         None,
         InsertShell,
         CallLoop,
+        RemoveShell,
     };
 
     enum class Begin
@@ -157,7 +159,10 @@ namespace
         if (SameText(Payload, CallLoopPayload))
             return Mark::CallLoop;
 
-        REX::WARN("MWB_Reload with an unknown payload '{}' (InsertShell or CallLoop)", Payload);
+        if (SameText(Payload, RemoveShellPayload))
+            return Mark::RemoveShell;
+
+        REX::WARN("MWB_Reload with an unknown payload '{}' (InsertShell, RemoveShell or CallLoop)", Payload);
 
         return Mark::None;
     }
@@ -364,6 +369,50 @@ namespace
         return InsertShell(RE::PlayerCharacter::GetSingleton(), State, Now);
     }
 
+    void RemoveShell(RE::Actor* Actor, LoopState& Current, Clock::time_point Now)
+    {
+        const auto Weapon = Actor ? Core::GetEquippedWeapon(Actor) : std::nullopt;
+
+        if (!Weapon || !Weapon->Instance || !Weapon->Data)
+            return;
+
+        if (Weapon->Data->ammoCount == 0)
+        {
+            if (Settings::VerboseLog())
+                REX::INFO("MWB_Reload.RemoveShell: {:08X} has no shell to remove", Actor->GetFormID());
+
+            return;
+        }
+
+        --Weapon->Data->ammoCount;
+
+        if (Current.Active() && Current.Instance == Weapon->Instance)
+        {
+            Current.LastShell = Now;
+
+            if (Current.LoadedAtStart > 0)
+            {
+                --Current.LoadedAtStart;
+                ++Current.ShellsToAdd;
+            }
+            else if (Current.Inserted > 0)
+            {
+                --Current.Inserted;
+            }
+        }
+
+        if (Settings::VerboseLog())
+            REX::INFO("MWB_Reload.RemoveShell: {:08X} has {} loaded", Actor->GetFormID(), Weapon->Data->ammoCount);
+    }
+
+    void OnRemoveShell()
+    {
+        const auto Now = Clock::now();
+        CheckStale(Now);
+
+        RemoveShell(RE::PlayerCharacter::GetSingleton(), State, Now);
+    }
+
     [[nodiscard]] bool CallLoopApplies(RE::Actor* Actor, LoopState& Current, Clock::time_point Now)
     {
         if (!Current.Active() && TryBegin(Actor, Current) != Begin::Started)
@@ -493,6 +542,29 @@ namespace
         }
     }
 
+    void ActorRemoveShell(RE::Actor* Actor)
+    {
+        const auto Handle = Actor->GetHandle();
+        const auto Now = Clock::now();
+
+        const std::scoped_lock Guard{ Lock };
+
+        const auto Found = std::ranges::find(ActorLoops, static_cast<const RE::Actor*>(Actor), &ActorLoop::Actor);
+
+        if (Found == ActorLoops.end())
+        {
+            LoopState None;
+            RemoveShell(Actor, None, Now);
+
+            return;
+        }
+
+        if (Stale(Actor, Found->State, Now))
+            Found->State = {};
+
+        RemoveShell(Actor, Found->State, Now);
+    }
+
     void ActorCallLoop(RE::Actor* Actor)
     {
         const auto Handle = Actor->GetHandle();
@@ -597,6 +669,12 @@ namespace Reload
 
         if (Kind == Mark::CallLoop)
             return OnCallLoop();
+
+        if (Kind == Mark::RemoveShell)
+        {
+            OnRemoveShell();
+            return {};
+        }
 
         if (IsEnd)
             Finish(Tag.c_str());
@@ -706,6 +784,8 @@ namespace Reload
             ActorInsertShell(Actor);
         else if (Kind == Mark::CallLoop)
             ActorCallLoop(Actor);
+        else if (Kind == Mark::RemoveShell)
+            ActorRemoveShell(Actor);
         else if (ActorLoopCount.load(std::memory_order_relaxed) > 0 && EndsReload(Event.tag))
             EndActorLoop(Actor, Event.tag);
     }

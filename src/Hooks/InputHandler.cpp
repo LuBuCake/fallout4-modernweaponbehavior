@@ -16,6 +16,7 @@
 #include "Melee/HoldBlock.h"
 #include "Reload/LoopReload.h"
 #include "Reload/SightedReload.h"
+#include "Weapon/EquipCut.h"
 #include "Weapon/ScopeSway.h"
 
 namespace
@@ -38,6 +39,8 @@ namespace
         {
             if (!Event)
                 return;
+
+            EquipCut::OnButton(*Event);
 
             const auto& UserEvent = Event->QUserEvent();
 

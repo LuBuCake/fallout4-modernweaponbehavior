@@ -240,12 +240,13 @@ Fallout 76 and Starfield.
 
 - `WPNReload` plays the start of the reload and the first pass. `WPNReloadCropped` plays every following pass. Both
   end the reload when the magazine is full.
-- Two annotations of MWB's run the loop, in `WPNReload` and in `WPNReloadCropped`:
+- MWB's annotations run the loop, in `WPNReload` and in `WPNReloadCropped`:
 
   | Annotation | What it does |
   |---|---|
   | `MWB_Reload.InsertShell` | Loads one shell. A clip can have more than one (a first shell through the ejection port, a pass that loads two or four). Works in any weapon's reload, looped or not. |
   | `MWB_Reload.CallLoop` | Starts the next pass (`WPNReloadCropped`) here, if the magazine still needs more than the rest of this clip loads. Put it after the pass's last `InsertShell`, where the next pass should blend in. Only with `loopedReload` on; ignored otherwise. |
+  | `MWB_Reload.RemoveShell` | Takes one round out of the magazine and puts it back in your ammo (the opposite of `InsertShell`); with an empty magazine it does nothing. For example, a round pulled from the chamber before the reload. Works in any clip, looped or not; a later `InsertShell` can load it back. |
 
 - **No `reloadComplete` in these clips:** `reloadComplete` is the game's, and fills the whole magazine at once.
 - A pass with several `InsertShell` that needs fewer shells skips ahead: once the magazine is full, the clip jumps
@@ -1266,7 +1267,7 @@ Every clip a weapon can add, by feature. Put them next to the weapon's other cli
 
 | Annotation | What it does |
 |---|---|
-| `MWB_Reload.InsertShell`, `MWB_Reload.CallLoop` | [Load one shell, start the next pass](#looped-reload): `InsertShell` in any reload clip, `CallLoop` with `loopedReload` |
+| `MWB_Reload.InsertShell`, `MWB_Reload.RemoveShell`, `MWB_Reload.CallLoop` | [Load or take out one shell, start the next pass](#looped-reload): `InsertShell` and `RemoveShell` in any reload clip, `CallLoop` with `loopedReload` |
 | `MWB_WeaponFireAmmo.<ammo editor ID>` | [Fires one shot of that ammo](#fire-another-ammo-mwb_weaponfireammo) |
 | `MWB_WeaponLeftFireAmmo.<ammo editor ID>` | [The same shot, from the left hand](#from-the-left-hand-mwb_weaponleftfireammo) |
 | `MWB_UseAlchemyItem.<item editor ID>` | [Uses one of that item](#use-an-item-mwb_usealchemyitem) |

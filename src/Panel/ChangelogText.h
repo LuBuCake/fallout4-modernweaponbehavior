@@ -22,7 +22,11 @@ namespace Panel::ChangelogText
         std::string_view Change;
     };
 
-    inline constexpr std::array<Entry, 114> Entries{ {
+    inline constexpr std::array<Entry, 118> Entries{ {
+        { "3.1", "For weapon authors: new MWB_Reload.RemoveShell annotation, the opposite of InsertShell: it takes one round out of the magazine (nothing happens if it is empty)." },
+        { "3.1", "First person: firing, aiming, bashing, throwing a grenade, reloading (when there is something to load) or a weapon action now cuts the weapon draw animation short, so you no longer wait for it to finish. You can also jump and sprint while drawing a weapon, melee ones included." },
+        { "3.1", "Crouch collision (your body getting shorter while you crouch) is now a setting, off by default: Movement › Crouching. Some players saw the camera slowly rise while crouched with it." },
+        { "3.1", "Crouching: invisible trigger areas (such as the one on the Massachusetts State House stairs) no longer count as a low ceiling, so you can stand up there again." },
         { "3.0", "For weapon authors: melee weapons can now have an inspect animation (WPNInspect), with the same inspect key, hotkey and MWB.Inspect() as guns." },
         { "3.0", "Holding your breath no longer centers the sights by rewinding the sway at high speed, which shook the camera. A new setting, Holding breath centers the aim (off by default; recommended with sway without a scope), now fades the sway out in half a second, so the sights glide back to the center, with any scope or none. It replaces Hold breath recenter time." },
         { "3.0", "3D scopes (such as See Through Scopes'): after a shot, the weapon now stays still in the sights again, instead of starting the aiming idle animation (it only stayed still after a bolt-action shot)." },

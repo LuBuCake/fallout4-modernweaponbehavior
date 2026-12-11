@@ -23,8 +23,14 @@ namespace
     constexpr float HavokScale = 0.0142875f;
     constexpr float MinimumSegment = 0.01f;
     constexpr float RayLift = 1.0f;
-    constexpr float RayReach = 2.0f;
     constexpr float RaySpread = 0.7f;
+    constexpr float RayStep = 0.5f;
+
+    constexpr std::size_t RayPasses = 8;
+
+    constexpr std::array PassThroughLayers{ RE::COL_LAYER::kSpell, RE::COL_LAYER::kTrigger, RE::COL_LAYER::kNonCollidable, RE::COL_LAYER::kCloudTrap,
+        RE::COL_LAYER::kAcousticSpace, RE::COL_LAYER::kActorZone, RE::COL_LAYER::kProjectileZone, RE::COL_LAYER::kGasTrap, RE::COL_LAYER::kAvoidBox,
+        RE::COL_LAYER::kCameraSphere };
 
     constexpr REL::ID ScaleShapeID{ 401718, 2278116 };
 
@@ -35,6 +41,7 @@ namespace
     constexpr std::ptrdiff_t InstanceEmptyOffset = 0x60;
     constexpr std::ptrdiff_t InstanceShapeOffset = 0x50;
     constexpr std::ptrdiff_t InstanceLiftOffset = 0x38;
+    constexpr std::ptrdiff_t InstanceScaleOffset = 0x40;
     constexpr std::ptrdiff_t InstanceFlagsOffset = 0x0C;
     constexpr std::ptrdiff_t InstanceTagOffset = 0x58;
     constexpr std::uint32_t  InstanceFlagBits = 0xFF;
@@ -45,6 +52,14 @@ namespace
     constexpr std::ptrdiff_t VertexAOffset = 0x50;
     constexpr std::ptrdiff_t VertexBOffset = 0x60;
     constexpr std::ptrdiff_t PickFilterInfoOffset = 0x0C;
+    constexpr std::ptrdiff_t BodyFilterInfoOffset = 0x44;
+    constexpr std::uint32_t  LayerBits = 0x7F;
+    constexpr std::ptrdiff_t ProxyOffset = 0x470;
+    constexpr std::ptrdiff_t ProxyShapeOffset = 0x20;
+    constexpr std::ptrdiff_t CharacterStateOffset = 0x2C0;
+
+    constexpr float DiagnosisInterval = 0.25f;
+    constexpr float DiagnosisAfterStand = 2.0f;
 
     template <class T>
     [[nodiscard]] T& At(const void* Object, std::ptrdiff_t Offset)
@@ -209,8 +224,13 @@ namespace
             const auto Body = At<std::uint16_t>(Instance, InstanceTagOffset) != BumperTag;
 
             if (Settings::VerboseLog())
-                REX::INFO("Crouch collision: part {} is shape type {} ({}), {:.1f} to {:.1f}, flags {:#x}", Index, std::to_underlying(Shape->GetType()),
-                    Body ? "body" : "bumper", Bottom / HavokScale, Top / HavokScale, At<std::uint32_t>(Instance, InstanceFlagsOffset) & InstanceFlagBits);
+            {
+                const auto& Scale = At<RE::hkVector4f>(Instance, InstanceScaleOffset);
+
+                REX::INFO("Crouch collision: part {} is shape type {} ({}), {:.1f} to {:.1f}, flags {:#x}, scale {:.3f} {:.3f} {:.3f}", Index,
+                    std::to_underlying(Shape->GetType()), Body ? "body" : "bumper", Bottom / HavokScale, Top / HavokScale,
+                    At<std::uint32_t>(Instance, InstanceFlagsOffset) & InstanceFlagBits, Scale.x, Scale.y, Scale.z);
+            }
 
             Lowest = Seen ? std::min(Lowest, Bottom) : Bottom;
             Highest = Seen ? std::max(Highest, Top) : Top;
@@ -263,6 +283,17 @@ namespace
         return Copy;
     }
 
+    [[nodiscard]] std::pair<float, float> Span(const RE::hknpShape& Shape)
+    {
+        alignas(16) const std::array<RE::hkVector4f, 4> Identity{ { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
+
+        RE::hkAabb Box;
+
+        Shape.CalcAabb(*reinterpret_cast<const RE::hkTransformf*>(Identity.data()), Box);
+
+        return { Box.min.z / HavokScale, Box.max.z / HavokScale };
+    }
+
     [[nodiscard]] bool Build(const RE::hknpShape& Original)
     {
         Release(Crouch.Built);
@@ -286,8 +317,15 @@ namespace
         if (Settings::VerboseLog())
         {
             if (Crouch.Built)
+            {
+                const auto [StandingBottom, StandingTop] = Span(Original);
+                const auto [CrouchedBottom, CrouchedTop] = Span(*Crouch.Built);
+
                 REX::INFO("Crouch collision: built from shape type {}, height {:.1f} -> {:.1f}, radius {:.1f}", std::to_underlying(Type),
                     Crouch.Standing / HavokScale, Crouch.Crouched / HavokScale, Crouch.Radius / HavokScale);
+                REX::INFO("Crouch collision: engine bounds, standing {:.2f} to {:.2f}, crouched {:.2f} to {:.2f} (bottom moved {:+.2f})", StandingBottom,
+                    StandingTop, CrouchedBottom, CrouchedTop, CrouchedBottom - StandingBottom);
+            }
             else
                 REX::INFO("Crouch collision: shape type {} has no upright capsule, the player keeps the standing shape", std::to_underlying(Type));
         }
@@ -303,19 +341,116 @@ namespace
         Owner->SetShapeImpl(const_cast<RE::hknpShape*>(Shape), Position);
     }
 
-    [[nodiscard]] bool RayHits(RE::TESObjectCELL* Cell, const RE::NiPoint3& From, const RE::NiPoint3& To, const RE::hknpBody* Self)
+    [[nodiscard]] std::string FormCode(const RE::TESForm& Form)
     {
-        RE::bhkPickData Pick;
+        const auto Code = RE::TESForm::GetFormCode(*Form.formType);
 
-        Pick.SetStartEnd(From, To);
-        At<std::uint32_t>(std::addressof(Pick), PickFilterInfoOffset) = static_cast<std::uint32_t>(RE::COL_LAYER::kCharController);
+        std::string Out;
 
-        (void)Cell->Pick(Pick);
+        for (std::uint32_t Shift = 0; Shift < 32; Shift += 8)
+        {
+            const auto Letter = static_cast<char>((Code >> Shift) & 0xFF);
 
-        return Pick.HasHit() && Pick.GetBody() != Self;
+            if (Letter)
+                Out.push_back(Letter);
+        }
+
+        return Out;
     }
 
-    [[nodiscard]] bool Blocked(RE::PlayerCharacter* Player, const RE::bhkCharacterController* Owner)
+    [[nodiscard]] std::string FormOrigin(const RE::TESForm& Form)
+    {
+        const auto File = Form.GetFile(0);
+
+        if (!File)
+            return std::format("{:08X}", Form.GetFormID());
+
+        const bool IsLight = File->compileIndex == 0xFE;
+
+        return std::format("{} 0x{:06X}", File->GetFilename(), Form.GetFormID() & (IsLight ? 0xFFFu : 0xFFFFFFu));
+    }
+
+    void ReportHit(std::size_t Ray, RE::bhkPickData& Pick, const RE::NiPoint3& From, const RE::NiPoint3& To, const RE::NiPoint3& Feet)
+    {
+        const auto Body = Pick.GetBody();
+        const auto Fraction = Pick.GetHitFraction();
+        const auto HitZ = From.z + (To.z - From.z) * Fraction;
+        const auto Info = Body ? At<std::uint32_t>(Body, BodyFilterInfoOffset) : 0u;
+        const auto Node = Pick.GetNiAVObject();
+        const auto NodeName = Node ? std::string_view{ Node->GetName().c_str() } : std::string_view{ "none" };
+        const auto Ref = Node ? RE::TESObjectREFR::FindReferenceFor3D(Node) : nullptr;
+
+        REX::INFO("Crouch collision: ray {} hit at {:.1f} above the feet (ray {:.1f} to {:.1f}), layer {} (filter {:#010x}), node '{}'", Ray, HitZ - Feet.z,
+            From.z - Feet.z, To.z - Feet.z, Info & LayerBits, Info, NodeName);
+
+        if (!Ref)
+        {
+            REX::INFO("Crouch collision: ray {} hit has no reference", Ray);
+            return;
+        }
+
+        const auto Base = Ref->GetObjectReference();
+        const auto Model = Base ? Base->As<RE::TESModel>() : nullptr;
+        const auto ModelPath = Model ? std::string_view{ Model->GetModel() } : std::string_view{ "none" };
+
+        REX::INFO("Crouch collision: ray {} reference {} ({}), base {} ({}), model '{}'", Ray, FormOrigin(*Ref), FormCode(*Ref),
+            Base ? FormOrigin(*Base) : std::string{ "none" }, Base ? FormCode(*Base) : std::string{ "none" }, ModelPath);
+    }
+
+    [[nodiscard]] std::uint32_t LayerOf(const RE::hknpBody* Body)
+    {
+        return Body ? At<std::uint32_t>(Body, BodyFilterInfoOffset) & LayerBits : 0u;
+    }
+
+    [[nodiscard]] bool PassesThrough(const RE::hknpBody* Body, const RE::hknpBody* Self)
+    {
+        if (!Body || Body == Self)
+            return true;
+
+        const auto Layer = LayerOf(Body);
+
+        return std::ranges::any_of(PassThroughLayers, [Layer](RE::COL_LAYER Each) { return static_cast<std::uint32_t>(Each) == Layer; });
+    }
+
+    [[nodiscard]] bool RayHits(RE::TESObjectCELL* Cell, const RE::NiPoint3& From, const RE::NiPoint3& To, const RE::hknpBody* Self, std::size_t Ray, bool Report,
+        const RE::NiPoint3& Feet)
+    {
+        auto Start = From;
+
+        for (std::size_t Pass = 0; Pass < RayPasses && Start.z < To.z; ++Pass)
+        {
+            RE::bhkPickData Pick;
+
+            Pick.SetStartEnd(Start, To);
+            At<std::uint32_t>(std::addressof(Pick), PickFilterInfoOffset) = static_cast<std::uint32_t>(RE::COL_LAYER::kCharController);
+
+            (void)Cell->Pick(Pick);
+
+            if (!Pick.HasHit())
+                return false;
+
+            const auto Body = Pick.GetBody();
+            const auto HitZ = Start.z + (To.z - Start.z) * Pick.GetHitFraction();
+
+            if (PassesThrough(Body, Self))
+            {
+                if (Report)
+                    REX::INFO("Crouch collision: ray {} passes through layer {} at {:.1f} above the feet", Ray, LayerOf(Body), HitZ - Feet.z);
+
+                Start.z = HitZ + RayStep;
+                continue;
+            }
+
+            if (Report)
+                ReportHit(Ray, Pick, Start, To, Feet);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    [[nodiscard]] bool Blocked(RE::PlayerCharacter* Player, const RE::bhkCharacterController* Owner, bool Report)
     {
         const auto Cell = Player->GetParentCell();
 
@@ -325,22 +460,163 @@ namespace
         const auto  Self = Owner->GetBodyImpl();
         const auto& Feet = Player->data.location;
         const auto  Low = Feet.z + Crouch.Crouched / HavokScale + RayLift;
-        const auto  High = Feet.z + Crouch.Standing / HavokScale + RayReach;
+        const auto  High = Feet.z + Crouch.Standing / HavokScale;
         const auto  Spread = Crouch.Radius / HavokScale * RaySpread;
 
         constexpr std::array<std::pair<float, float>, 5> Offsets{ { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { -1.0f, 0.0f }, { 0.0f, 1.0f }, { 0.0f, -1.0f } } };
 
-        for (const auto& [X, Y] : Offsets)
+        auto Hit = false;
+
+        for (std::size_t Ray = 0; Ray < Offsets.size(); ++Ray)
         {
+            const auto& [X, Y] = Offsets[Ray];
             const RE::NiPoint3 From{ Feet.x + X * Spread, Feet.y + Y * Spread, Low };
             const RE::NiPoint3 To{ From.x, From.y, High };
 
-            if (RayHits(Cell, From, To, Self))
-                return true;
+            if (RayHits(Cell, From, To, Self, Ray, Report, Feet))
+            {
+                Hit = true;
+
+                if (!Report)
+                    return true;
+            }
         }
 
-        return false;
+        if (Hit && Report)
+            REX::INFO("Crouch collision: player at {:.1f}, {:.1f}, {:.1f} in cell {}", Feet.x, Feet.y, Feet.z, FormOrigin(*Cell));
+
+        return Hit;
     }
+    void StandUp(RE::PlayerCharacter* Player, RE::bhkCharacterController* Owner, const RE::hknpShape* Standing)
+    {
+        if (!Applied)
+            return;
+
+        if (Blocked(Player, Owner, !WasBlocked && Settings::VerboseLog()))
+        {
+            if (!WasBlocked && Settings::VerboseLog())
+                REX::INFO("Crouch collision: standing up under something, the crouched shape stays until there is room");
+
+            WasBlocked = true;
+            Apply(Owner, Crouch.Built);
+            return;
+        }
+
+        Apply(Owner, Standing);
+        Applied = false;
+        WasBlocked = false;
+
+        if (Settings::VerboseLog())
+            REX::INFO("Crouch collision: standing");
+    }
+
+    struct Diagnosis
+    {
+        using Clock = std::chrono::steady_clock;
+
+        Clock::time_point Start{};
+        Clock::time_point Last{};
+        Clock::time_point Seen{};
+        float             StartFeet{ 0.0f };
+        bool              Watching{ false };
+    };
+
+    Diagnosis Watch;
+
+    [[nodiscard]] std::string_view ProxyShapeName(const RE::bhkCharacterController* Owner, const RE::hknpShape* Standing)
+    {
+        static const auto ProxyVtable = REL::Relocation<std::uintptr_t>{ RE::VTABLE::bhkCharProxyController[1] }.address();
+
+        if (At<std::uintptr_t>(Owner, 0) != ProxyVtable)
+            return "not a proxy";
+
+        const auto Proxy = At<const void*>(Owner, ProxyOffset);
+
+        if (!Proxy)
+            return "no proxy";
+
+        const auto Live = At<const RE::hknpShape*>(Proxy, ProxyShapeOffset);
+
+        if (Live && Live == Crouch.Built)
+            return "crouched";
+
+        return Live && Live == Standing ? "standing" : "other";
+    }
+
+    [[nodiscard]] float CameraHeight(const RE::NiPoint3& Feet)
+    {
+        const auto Camera = RE::PlayerCamera::GetSingleton();
+
+        return Camera && Camera->cameraRoot ? Camera->cameraRoot->world.translate.z - Feet.z : 0.0f;
+    }
+
+    [[nodiscard]] std::uint32_t CameraStateOf()
+    {
+        const auto Camera = RE::PlayerCamera::GetSingleton();
+
+        return Camera && Camera->currentState ? std::to_underlying(Camera->currentState->id.get()) : 0xFFu;
+    }
+
+    void Diagnose(RE::PlayerCharacter* Player)
+    {
+        if (!Settings::VerboseLog())
+        {
+            Watch.Watching = false;
+            return;
+        }
+
+        const auto Owner = ControllerOf(Player);
+
+        if (!Owner || Unsupported || (!Settings::CrouchCollision() && !Applied))
+        {
+            Watch.Watching = false;
+            return;
+        }
+
+        const auto Now = Diagnosis::Clock::now();
+        const auto Sneaking = Player->IsSneaking();
+
+        if (Sneaking || Applied)
+            Watch.Seen = Now;
+        else if (!Watch.Watching || std::chrono::duration<float>(Now - Watch.Seen).count() > DiagnosisAfterStand)
+        {
+            if (Watch.Watching)
+                REX::INFO("Crouch diag: end");
+
+            Watch.Watching = false;
+            return;
+        }
+
+        const auto& Feet = Player->data.location;
+
+        if (!Watch.Watching)
+        {
+            Watch.Watching = true;
+            Watch.Start = Now;
+            Watch.Last = {};
+            Watch.StartFeet = Feet.z;
+            REX::INFO("Crouch diag: start, crouched height {:.1f}, standing {:.1f}", Crouch.Crouched / HavokScale, Crouch.Standing / HavokScale);
+        }
+
+        if (Watch.Last != Diagnosis::Clock::time_point{} && std::chrono::duration<float>(Now - Watch.Last).count() < DiagnosisInterval)
+            return;
+
+        Watch.Last = Now;
+
+        RE::hkVector4f Position;
+        RE::hkVector4f Velocity;
+
+        Owner->GetPositionImpl(Position, false);
+        Owner->GetLinearVelocityImpl(Velocity);
+
+        REX::INFO("Crouch diag: t {:.2f}, sneaking {} applied {} blocked {}, feet {:.2f} ({:+.2f}), proxy {:.2f}, camera {:.2f} above the feet (state {}), "
+                  "vel z {:.2f}, shape {} (type {}), char state {} support {} fall {:.2f}",
+            std::chrono::duration<float>(Now - Watch.Start).count(), Sneaking, Applied, WasBlocked, Feet.z, Feet.z - Watch.StartFeet, Position.z / HavokScale,
+            CameraHeight(Feet), CameraStateOf(), Velocity.z / HavokScale, ProxyShapeName(Owner, StandingShape(Owner)),
+            std::to_underlying(Owner->shapeType.get()), At<std::int32_t>(Owner, CharacterStateOffset),
+            Owner->supportCount, Owner->fallTime);
+    }
+
     struct JumpButton
     {
         static void Thunk(RE::PlayerInputHandler* This, const RE::ButtonEvent* Event)
@@ -393,6 +669,12 @@ namespace CrouchCollision
         if (!Player)
             return;
 
+        Step(Player);
+        Diagnose(Player);
+    }
+
+    void Step(RE::PlayerCharacter* Player)
+    {
         const auto Owner = ControllerOf(Player);
 
         if (Owner != Controller)
@@ -403,6 +685,21 @@ namespace CrouchCollision
 
         if (!Owner)
             return;
+
+        const auto Enabled = Settings::CrouchCollision();
+
+        if (!Enabled && !Applied)
+        {
+            if (Source)
+            {
+                Release(Crouch.Built);
+                Crouch = {};
+                Source = nullptr;
+                Unsupported = false;
+            }
+
+            return;
+        }
 
         const auto Standing = StandingShape(Owner);
 
@@ -416,11 +713,22 @@ namespace CrouchCollision
 
             Applied = false;
             Source = Standing;
+
+            if (Settings::VerboseLog())
+                REX::INFO("Crouch collision: standing shape changed, controller shape type {} (sized {}), scale {:.3f}, sneaking {}",
+                    std::to_underlying(Owner->shapeType.get()), std::to_underlying(Owner->sizedShapeType.get()), Owner->scale, Player->IsSneaking());
+
             Unsupported = !Build(*Standing);
         }
 
         if (Unsupported)
             return;
+
+        if (!Enabled)
+        {
+            StandUp(Player, Owner, Standing);
+            return;
+        }
 
         if (Player->IsSneaking())
         {
@@ -434,25 +742,7 @@ namespace CrouchCollision
             return;
         }
 
-        if (!Applied)
-            return;
-
-        if (Blocked(Player, Owner))
-        {
-            if (!WasBlocked && Settings::VerboseLog())
-                REX::INFO("Crouch collision: standing up under something, the crouched shape stays until there is room");
-
-            WasBlocked = true;
-            Apply(Owner, Crouch.Built);
-            return;
-        }
-
-        Apply(Owner, Standing);
-        Applied = false;
-        WasBlocked = false;
-
-        if (Settings::VerboseLog())
-            REX::INFO("Crouch collision: standing");
+        StandUp(Player, Owner, Standing);
     }
 
     bool RefuseStand(RE::PlayerCharacter* Player, std::string_view Button)
@@ -465,7 +755,7 @@ namespace CrouchCollision
         if (!Owner || Owner != Controller)
             return false;
 
-        const auto Refused = Blocked(Player, Owner);
+        const auto Refused = Blocked(Player, Owner, !Button.empty() && Settings::VerboseLog());
 
         if (Refused && !Button.empty() && Settings::VerboseLog())
             REX::INFO("Crouch collision: no room to stand, the {} button is held back", Button);

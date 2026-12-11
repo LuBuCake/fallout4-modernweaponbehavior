@@ -27,6 +27,7 @@
 #include "Settings/Settings.h"
 #include "Sprint/SprintFire.h"
 #include "Sprint/SprintTransitions.h"
+#include "Weapon/EquipCut.h"
 #include "Weapon/FireMode.h"
 #include "Weapon/ScopeSway.h"
 #include "Weapon/SlideLock.h"
@@ -101,6 +102,7 @@ namespace
             const auto Result = Original(This, Event, EventSource);
             Reload::AfterGameHandles(ReloadAction);
             Sprint::OnAnimationEvent(Event.tag);
+            EquipCut::OnAnimationEvent(Event.tag);
             SprintFire::OnAnimationEvent(Event);
             SlideLock::OnAnimationEvent(Event.tag);
             FusionCharge::OnAnimationEvent(Event, EventSource);

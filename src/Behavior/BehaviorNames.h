@@ -115,7 +115,8 @@ namespace BehaviorNames
         "MWB_LeftArmRestartable"sv,
         "MWB_RightArmRestartable"sv,
         "MWB_SprintJumpStopDone"sv,
-        "MWB_SprintTacticalEnd"sv
+        "MWB_SprintTacticalEnd"sv,
+        "MWB_EquipCut"sv
     };
 
     inline constexpr std::array Variables

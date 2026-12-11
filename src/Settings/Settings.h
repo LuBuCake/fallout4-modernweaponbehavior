@@ -53,6 +53,7 @@ namespace Settings
         TacticalSprintRegen,
         HoldBreathCenters,
         ViewmodelZoomMatchesWorld,
+        CrouchCollision,
 
         Count
     };
@@ -154,4 +155,6 @@ namespace Settings
     [[nodiscard]] bool HoldBreathCenters();
 
     [[nodiscard]] bool ViewmodelZoomMatchesWorld();
+
+    [[nodiscard]] bool CrouchCollision();
 }

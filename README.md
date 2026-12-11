@@ -9,7 +9,7 @@ Weapon authors: the [Authors Guide](Modern%20Weapon%20Behavior%20-%20Authors%20G
 
 ## Features
 
-* Looped reload the way Bethesda does it in Fallout 76 and Starfield: one shell per pass, blended passes, cancel at the end of the pass with the fire or reload button (the end of the clip always plays), and the aim kept from cutting the reload short. Driven by the `MWB_Reload` annotation (`InsertShell` adds one round, on any weapon; `CallLoop` calls the next pass), for NPCs too.
+* Looped reload the way Bethesda does it in Fallout 76 and Starfield: one shell per pass, blended passes, cancel at the end of the pass with the fire or reload button (the end of the clip always plays), and the aim kept from cutting the reload short. Driven by the `MWB_Reload` annotation (`InsertShell` adds one round and `RemoveShell` takes one out, on any weapon; `CallLoop` calls the next pass), for NPCs too.
 * Tactical reload, sighted reload, sprint transitions and sprinting equips, chosen per weapon through JSON files, by weapon, keyword or form list. Weapons whose own behavior plays a tactical reload on Tactical Reload's events keep it.
 * Inspect (guns and melee weapons), ammo check (with an on-screen magazine readout, optionally on every gun), special attack and fire mode switch (optionally an instant switch on every gun, experimental), callable from Papyrus and Dear Modding UI hotkeys.
 * Arm-only animations, one per arm at a time (a new one restarts the arm unless either is locked), with weapon lock (guns and melee weapons), slide lock (with lock and release sounds, nodes hidden while locked, and an option to wait for the last shot clip) and per fire mode weapon bone poses.
@@ -27,11 +27,12 @@ Weapon authors: the [Authors Guide](Modern%20Weapon%20Behavior%20-%20Authors%20G
 * See Through Scopes' 3D scopes follow the real aim, so they no longer blink at the start of a sighted bolt charge or reload.
 * Aim sway and hold breath, the game's own, for regular scopes, 3D scopes and sights without a scope, each with its own setting; an option fades the sway out while holding breath, so the sights glide back to the center. 3D scopes stay still in the sights after every shot.
 * With a weapon field of view different from the world's, aiming with a zoom magnifies the weapon and the scope as much as the world.
-* Crouching makes the player's collision shorter, to get under low obstacles, and keeps the player crouched until there is room above.
+* An option (off by default) makes the player's collision shorter while crouching, to get under low obstacles, and keeps the player crouched until there is room above; invisible trigger areas don't count as a ceiling.
 * Aim down sight in and out animations timed to the weapon's sight speed, and a setting for the sighted fire jiggle.
 * Animation clips missing from the AnimTextData still load.
 * MWB's animation events and variables are added in memory to every character behavior the game loads, so the mod ships only the behaviors it changes and works under other mods' root behaviors, including ones with stray variable values (such as Tactical Reload's Power Armor root).
 * A setting to play the full equip animation instead of the quick one when switching weapons from favorites, guns and melee weapons.
+* In first person, firing, aiming, bashing, throwing a grenade, reloading or a weapon action cuts the draw animation short; jumping and sprinting carry on over it.
 * A menu in [Dear Modding UI](https://github.com/Dear-Modding-FO4/DearModdingUI): settings saved as they are edited, hotkeys, a feature list, the changelog and an exclusions editor, where players take any feature away from the weapon in hand, or from every weapon with one of its keywords, at once. For weapon authors: the weapon in hand, the Animation Replacer's rules, a live log and an on-screen debug overlay. Every text of the menu can be translated (`Interface/Translations`).
 
 ## Supported Runtimes
@@ -112,7 +113,7 @@ src/
   Reload/      looped, sighted and tactical reload, sighted bolt charge, bullet in the chamber, drop unspent ammo, manual reload, bolt charge resync
   Settings/    MWB.ini and MWB_Custom.ini (with a one time import of the old MCM settings)
   Sprint/      sprint transitions, third person sprint camera, firing while sprinting, tactical sprint and slide
-  Weapon/      fire mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes) and the weapon's zoom matching the world's
+  Weapon/      the draw cut by actions, fire mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes) and the weapon's zoom matching the world's
 ```
 
 ## License

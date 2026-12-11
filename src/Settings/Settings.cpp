@@ -69,6 +69,7 @@ namespace
         { "TacticalSprint", "fSprintRegenMult", false, 0.33f, 0.0f, 1.0f },
         { "AimWobble", "bHoldBreathCenters", true, 0.0f, 0.0f, 1.0f },
         { "AimFOV", "bViewmodelZoomMatchesWorld", true, 1.0f, 0.0f, 1.0f },
+        { "CrouchCollision", "bEnabled", true, 0.0f, 0.0f, 1.0f },
     } };
 
     struct RetiredKey
@@ -442,5 +443,10 @@ namespace Settings
     bool ViewmodelZoomMatchesWorld()
     {
         return GetToggle(Option::ViewmodelZoomMatchesWorld);
+    }
+
+    bool CrouchCollision()
+    {
+        return GetToggle(Option::CrouchCollision);
     }
 }
