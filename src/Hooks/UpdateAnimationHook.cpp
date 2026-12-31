@@ -33,6 +33,10 @@
 #include "Sprint/Slide.h"
 #include "Sprint/SprintTransitions.h"
 #include "Sprint/TacticalSprint.h"
+#include "Viewmodel/ViewmodelHits.h"
+#include "Viewmodel/ViewmodelInertia.h"
+#include "Viewmodel/ViewmodelMotion.h"
+#include "Viewmodel/ViewmodelWalls.h"
 #include "Weapon/FireMode.h"
 #include "Weapon/AimAfterLoad.h"
 #include "Weapon/AimDownSight.h"
@@ -40,6 +44,7 @@
 #include "Weapon/ScopeSway.h"
 #include "Weapon/SightedFireJiggle.h"
 #include "Weapon/SlideLock.h"
+#include "Weapon/VanillaMovement.h"
 #include "Weapon/WeaponBones.h"
 #include "Weapon/WeaponGraphSights.h"
 
@@ -54,6 +59,11 @@ namespace
             ArmSpace::Diagnose(This);
             MagicAnnotations::OnUpdateAnimation(This);
             AnimationReplacer::Tick(This);
+            ViewmodelInertia::Tick(This, Delta);
+            ViewmodelWalls::Tick(This, Delta);
+            ViewmodelHits::Tick(This, Delta);
+            ViewmodelMotion::Publish(This);
+            VanillaMovement::Tick(This);
             Original(This, Delta);
             Hooks::RefreshPlayerCharacters(This);
             Reload::Tick(Delta);

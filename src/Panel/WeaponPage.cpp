@@ -82,7 +82,7 @@ namespace
     void DrawKeywords(dmui::Client& Client, const Core::EquippedWeapon& Weapon)
     {
         (void)Client.DrawSectionHeader(Panel::Tr("Weapon_Keywords", "Keywords that matter").c_str());
-        Panel::DrawMuted(Client, Panel::Tr("Weapon_Keywords_Info", "The weapon's Anims keywords and the keywords any JSON entry or exclusion uses."));
+        Panel::DrawMuted(Client, Panel::Tr("Weapon_Keywords_Info", "The weapon's Anims keywords and any keyword used by a JSON entry or an exclusion."));
 
         const auto Keywords = WeaponConfig::TargetKeywords(Weapon.Base, Weapon.Instance);
 
@@ -99,7 +99,7 @@ namespace
     void DrawFeatureTable(dmui::Client& Client, const Core::EquippedWeapon& Weapon)
     {
         (void)Client.DrawSectionHeader(Panel::Tr("Page_Features", "Features").c_str());
-        Panel::DrawMuted(Client, Panel::Tr("Weapon_Features_Info", "Which JSON file and entry turn each feature on for this weapon. Exclude features on Tools > Exclusions."));
+        Panel::DrawMuted(Client, Panel::Tr("Weapon_Features_Info", "Which JSON file and entry enable each feature for this weapon. You can exclude features in Tools > Exclusions."));
 
         if (!dmui::ui::BeginTable("weapon-in-hand-features", 3, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
@@ -132,8 +132,8 @@ namespace
 
         const auto Rules = WeaponConfig::AnimationRulesFor(Weapon.Base, Weapon.Instance);
 
-        Panel::DrawMuted(Client, Rules.empty() ? Panel::Tr("Weapon_NoRules", "No animationReplacements rule covers this weapon.") :
-                                                 Panel::Fill(Panel::Tr("Weapon_Rules", "{} rule(s) cover this weapon. See Authors > Animation Replacer for which pass right now."),
+        Panel::DrawMuted(Client, Rules.empty() ? Panel::Tr("Weapon_NoRules", "This weapon doesn't have any animationReplacements rule.") :
+                                                 Panel::Fill(Panel::Tr("Weapon_Rules", "This weapon has {} rule(s). See the Animation Replacer page for the ones that pass right now."),
                                                      { std::to_string(Rules.size()) }));
     }
 }
@@ -150,8 +150,7 @@ namespace Panel
             SetOverlayShown(Overlay);
 
         DrawMuted(Client, Tr("Weapon_ShowOverlay_Info",
-                              "Clips playing, animation replacements and animation events, on screen while you play. "
-                              "It also has a hotkey, Debug overlay, in Dear Modding UI's hotkey manager."));
+                              "Shows the current animations, replacements and animation events on the screen while you play. You can also set a hotkey for it in Dear Modding UI's hotkey manager."));
         dmui::ui::Spacing();
 
         const auto Player = RE::PlayerCharacter::GetSingleton();
@@ -159,7 +158,7 @@ namespace Panel
 
         if (!Player || !Weapon)
         {
-            DrawMuted(Client, Tr("Weapon_NoWeapon", "Equip a weapon to see what Modern Weapon Behavior reads for it."));
+            DrawMuted(Client, Tr("Weapon_NoWeapon", "Equip a weapon to see its information."));
             return;
         }
 

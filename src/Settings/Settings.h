@@ -55,6 +55,48 @@ namespace Settings
         ViewmodelZoomMatchesWorld,
         CrouchCollision,
         WeaponHUDAlwaysVisible,
+        ViewmodelInertia,
+        ViewmodelInertiaTurning,
+        ViewmodelInertiaMovement,
+        ViewmodelInertiaAiming,
+        ViewmodelInertiaSmoothness,
+        ViewmodelInertiaFalling,
+        ViewmodelInertiaSprinting,
+        ViewmodelInertiaReloading,
+        ViewmodelInertiaInspecting,
+        ViewmodelInertiaTurningTilt,
+        ViewmodelInertiaMovementTilt,
+        WallProximity,
+        WallProximityDistance,
+        WallProximityPullBack,
+        WallProximityRaise,
+        WallProximityTurn,
+        WallProximityTilt,
+        WallProximityAiming,
+        WallProximitySprinting,
+        WallProximityReloading,
+        WallProximityInspecting,
+        WallProximitySmoothness,
+        HitReaction,
+        HitReactionPush,
+        HitReactionRotation,
+        HitReactionTilt,
+        HitReactionWeakest,
+        HitReactionExplosions,
+        HitReactionShake,
+        HitReactionBlocking,
+        HitReactionPowerArmor,
+        HitReactionAiming,
+        HitReactionSprinting,
+        HitReactionReloading,
+        HitReactionInspecting,
+        HitReactionSmoothness,
+        VanillaTurning,
+        VanillaTurningAiming,
+        VanillaStopping,
+        VanillaCrouching,
+        VanillaJumping,
+        VanillaGunDown,
 
         Count
     };
@@ -160,4 +202,88 @@ namespace Settings
     [[nodiscard]] bool ViewmodelZoomMatchesWorld();
 
     [[nodiscard]] bool CrouchCollision();
+
+    [[nodiscard]] bool ViewmodelInertia();
+
+    [[nodiscard]] float ViewmodelInertiaTurning();
+
+    [[nodiscard]] float ViewmodelInertiaMovement();
+
+    [[nodiscard]] float ViewmodelInertiaAiming();
+
+    [[nodiscard]] float ViewmodelInertiaSmoothness();
+
+    [[nodiscard]] float ViewmodelInertiaFalling();
+
+    [[nodiscard]] float ViewmodelInertiaSprinting();
+
+    [[nodiscard]] float ViewmodelInertiaReloading();
+
+    [[nodiscard]] float ViewmodelInertiaInspecting();
+
+    [[nodiscard]] float ViewmodelInertiaTurningTilt();
+
+    [[nodiscard]] float ViewmodelInertiaMovementTilt();
+
+    [[nodiscard]] bool WallProximity();
+
+    [[nodiscard]] float WallProximityDistance();
+
+    [[nodiscard]] float WallProximityPullBack();
+
+    [[nodiscard]] float WallProximityRaise();
+
+    [[nodiscard]] float WallProximityTurn();
+
+    [[nodiscard]] float WallProximityTilt();
+
+    [[nodiscard]] float WallProximityAiming();
+
+    [[nodiscard]] float WallProximitySprinting();
+
+    [[nodiscard]] float WallProximityReloading();
+
+    [[nodiscard]] float WallProximityInspecting();
+
+    [[nodiscard]] float WallProximitySmoothness();
+
+    [[nodiscard]] bool HitReaction();
+
+    [[nodiscard]] float HitReactionPush();
+
+    [[nodiscard]] float HitReactionRotation();
+
+    [[nodiscard]] float HitReactionTilt();
+
+    [[nodiscard]] float HitReactionWeakest();
+
+    [[nodiscard]] float HitReactionExplosions();
+
+    [[nodiscard]] float HitReactionShake();
+
+    [[nodiscard]] float HitReactionBlocking();
+
+    [[nodiscard]] float HitReactionPowerArmor();
+
+    [[nodiscard]] float HitReactionAiming();
+
+    [[nodiscard]] float HitReactionSprinting();
+
+    [[nodiscard]] float HitReactionReloading();
+
+    [[nodiscard]] float HitReactionInspecting();
+
+    [[nodiscard]] float HitReactionSmoothness();
+
+    [[nodiscard]] float VanillaTurning();
+
+    [[nodiscard]] float VanillaTurningAiming();
+
+    [[nodiscard]] bool VanillaStopping();
+
+    [[nodiscard]] bool VanillaCrouching();
+
+    [[nodiscard]] float VanillaJumping();
+
+    [[nodiscard]] bool VanillaGunDown();
 }

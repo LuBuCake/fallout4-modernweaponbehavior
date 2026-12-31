@@ -14,6 +14,7 @@
 
 #include "GraphGenerateHook.h"
 #include "Arm/ArmSpace.h"
+#include "Viewmodel/ViewmodelMotion.h"
 #include "Weapon/WeaponBones.h"
 
 namespace
@@ -21,6 +22,8 @@ namespace
     constexpr REL::ID     GraphGenerateID{ 997127, 2256860 };
     constexpr REL::ID     BehaviorGraphGenerateID{ 346267, 2260439 };
     constexpr std::size_t ScanSize = 0x300;
+
+    std::optional<std::uintptr_t> CallSite;
 
     struct BehaviorGraphGenerate
     {
@@ -35,6 +38,7 @@ namespace
 
             WeaponBones::OnGenerate(Character, Output);
             ArmSpace::OnGenerate(Character, Output);
+            ViewmodelMotion::OnGenerate(Character, Output);
         }
 
         inline static REL::Relocation<decltype(Thunk)> Original;
@@ -90,20 +94,23 @@ namespace
 
 namespace Hooks
 {
-    void InstallGraphGenerateHook()
+    void FindGraphGenerateCall()
     {
         const auto Function = REL::Relocation<std::uintptr_t>{ GraphGenerateID }.address();
         const auto Target = REL::Relocation<std::uintptr_t>{ BehaviorGraphGenerateID }.address();
-        const auto Site = FindGenerateCall(Function, Target);
+        CallSite = FindGenerateCall(Function, Target);
+    }
 
-        if (!Site)
+    void InstallGraphGenerateHook()
+    {
+        if (!CallSite || *reinterpret_cast<const std::uint8_t*>(*CallSite) != 0xE8)
         {
             REX::WARN("The call to hkbBehaviorGraph::generate was not found (another mod may have it). Arm animations play in the "
-                      "weapon's torso space, and the slide lock is off.");
+                      "weapon's torso space, and the slide lock, the weapon inertia, the wall proximity and the hit reaction are off.");
             return;
         }
 
-        BehaviorGraphGenerate::Original = REL::GetTrampoline().write_call<5>(*Site, BehaviorGraphGenerate::Thunk);
-        REX::INFO("Graph generate hook installed at {:X} (chaining to {:X})", *Site, BehaviorGraphGenerate::Original.address());
+        BehaviorGraphGenerate::Original = REL::GetTrampoline().write_call<5>(*CallSite, BehaviorGraphGenerate::Thunk);
+        REX::INFO("Graph generate hook installed at {:X} (chaining to {:X})", *CallSite, BehaviorGraphGenerate::Original.address());
     }
 }

@@ -15,6 +15,7 @@
 #include "Slide.h"
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
+#include "Hooks/ClipGeneratorHook.h"
 #include "Movement/CrouchCollision.h"
 #include "Settings/Settings.h"
 #include "Sprint/SprintTransitions.h"
@@ -24,6 +25,11 @@
 namespace
 {
     constexpr float CrouchTimeout = 0.2f;
+    constexpr float LoopRetryInterval = 0.1f;
+    constexpr float StrayLoopTimeout = 0.3f;
+
+    constexpr std::array SlideClips{ "MWB_WPNSlide"sv, "MWB_WPNSlideLoop"sv, "MWB_WPNSlideEnd"sv };
+    constexpr std::array LoopClips{ "MWB_WPNSlideLoop"sv };
 
     constexpr float SlopeSmoothing = 0.15f;
     constexpr float SlopeMinimumRun = 4.0f;
@@ -74,6 +80,20 @@ namespace
         kSliding
     };
 
+    enum class NextClip : std::int32_t
+    {
+        kIdle = 0,
+        kLoop = 1,
+        kEnd = 2
+    };
+
+    enum class EndKind : std::uint8_t
+    {
+        kFinished,
+        kCancelled,
+        kAborted
+    };
+
     enum class Ground : std::uint8_t
     {
         kFlat,
@@ -91,6 +111,11 @@ namespace
     bool               PlayPending{ false };
     std::atomic<bool>  OwnClip{ false };
     bool               Played{ false };
+    float              LoopRetry{ 0.0f };
+    bool               LoopWatch{ false };
+    float              StrayLoop{ 0.0f };
+
+    WeaponConfig::SlideRule StartRule{ .Start = false };
     bool               Crouched{ false };
     bool               SoundPending{ false };
     bool               SoundsStarted{ false };
@@ -144,14 +169,20 @@ namespace
         return Player->stance == SneakingStance;
     }
 
-    bool Send(RE::PlayerCharacter* Player, const char* Event)
+    bool Send(RE::PlayerCharacter* Player, const char* Event, bool LogRefused = true)
     {
         const bool Accepted = Player->NotifyAnimationGraphImpl(RE::BSFixedString{ Event });
 
-        if (Settings::VerboseLog())
+        if (Settings::VerboseLog() && (Accepted || LogRefused))
             REX::INFO("Slide: {} {}", Event, Accepted ? "accepted" : "refused");
 
         return Accepted;
+    }
+
+    void SetNext(RE::PlayerCharacter* Player, NextClip Next)
+    {
+        static const RE::BSFixedString Variable{ "iMWB_SlideNext" };
+        Player->SetGraphVariableInt(Variable, static_cast<std::int32_t>(Next));
     }
 
     [[nodiscard]] RE::BGSImpactDataSet* ImpactSet(SoundPart Part)
@@ -397,13 +428,80 @@ namespace
         StartHeading = Wrap(From + Wrap(Target - From) * (1.0f - Keep));
     }
 
-    void End(RE::PlayerCharacter* Player, std::string_view Why, bool LetClipFinish = false)
+    [[nodiscard]] WeaponConfig::SlideRule ClipsFor(RE::PlayerCharacter* Player)
+    {
+        const auto Weapon = Core::GetEquippedWeapon(Player);
+        const auto Rule = Weapon && Weapon->Base && Weapon->Data ? WeaponConfig::MatchSlide(Weapon->Base, Weapon->Instance) : std::nullopt;
+
+        return Rule.value_or(WeaponConfig::SlideRule{ .Start = false });
+    }
+
+    void EndClips(RE::PlayerCharacter* Player, EndKind Kind)
+    {
+        const bool PlayEnd = StartRule.End && Kind != EndKind::kAborted;
+        SetNext(Player, PlayEnd ? NextClip::kEnd : NextClip::kIdle);
+
+        if (Played)
+        {
+            if (Kind != EndKind::kFinished)
+                Send(Player, "MWB_SlideEnd");
+            else if (StartRule.Loop)
+                Send(Player, "MWB_SlideLoopEnd");
+        }
+        else if (PlayEnd && !StartRule.Start && !StartRule.Loop && ClipsFor(Player) == StartRule)
+        {
+            Send(Player, "MWB_SlideEndPlay");
+        }
+
+        LoopWatch = Played && StartRule.Loop;
+        StrayLoop = 0.0f;
+    }
+
+    void KeepLoop(RE::PlayerCharacter* Player, float Delta)
+    {
+        if (!StartRule.Loop || PlayPending)
+            return;
+
+        LoopRetry += Delta;
+
+        if (LoopRetry < LoopRetryInterval)
+            return;
+
+        LoopRetry = 0.0f;
+
+        if (!Hooks::FindActiveClip(SlideClips) && ClipsFor(Player) == StartRule && Send(Player, "MWB_SlideLoopPlay", false))
+            Played = true;
+    }
+
+    void StopStrayLoop(RE::PlayerCharacter* Player, float Delta)
+    {
+        if (!LoopWatch || !InFirstPerson(Player))
+            return;
+
+        StrayLoop += Delta;
+
+        if (StrayLoop < StrayLoopTimeout)
+            return;
+
+        StrayLoop = 0.0f;
+
+        if (!Hooks::FindActiveClip(LoopClips))
+        {
+            LoopWatch = false;
+            return;
+        }
+
+        SetNext(Player, NextClip::kIdle);
+        Send(Player, "MWB_SlideEnd");
+    }
+
+    void End(RE::PlayerCharacter* Player, std::string_view Why, EndKind Kind)
     {
         if (Current.exchange(Phase::kOff) == Phase::kOff)
             return;
 
-        if (Played && Player && !LetClipFinish)
-            Send(Player, "MWB_SlideEnd");
+        if (Player)
+            EndClips(Player, Kind);
 
         StopSounds();
 
@@ -432,13 +530,6 @@ namespace
         Release.value = 0.0f;
         Release.heldDownSecs = 0.0f;
         Original(Handler, &Release);
-    }
-
-    [[nodiscard]] bool HasClip(RE::PlayerCharacter* Player)
-    {
-        const auto Weapon = Core::GetEquippedWeapon(Player);
-
-        return Weapon && Weapon->Base && Weapon->Data && WeaponConfig::MatchSlide(Weapon->Base, Weapon->Instance);
     }
 
     [[nodiscard]] bool CanStart(RE::PlayerCharacter* Player)
@@ -553,7 +644,7 @@ namespace
                     ToggleSneak(This, *Event, Original);
                     SwallowRelease = true;
                     Handled = RE::InputEvent::HANDLED_RESULT::kStop;
-                    End(RE::PlayerCharacter::GetSingleton(), "cancelled");
+                    End(RE::PlayerCharacter::GetSingleton(), "cancelled", EndKind::kCancelled);
                     return;
                 }
 
@@ -575,7 +666,10 @@ namespace
                     Duration = Settings::SlideDuration();
                     Commitment = Settings::SlideCommittedTime();
                     Progress = 0.0f;
-                    PlayPending = HasClip(RE::PlayerCharacter::GetSingleton());
+                    StartRule = ClipsFor(RE::PlayerCharacter::GetSingleton());
+                    LoopRetry = 0.0f;
+                    LoopWatch = false;
+                    PlayPending = StartRule.Start || StartRule.Loop;
                     OwnClip = PlayPending;
                     Played = false;
                     Crouched = false;
@@ -585,7 +679,7 @@ namespace
                     Handled = RE::InputEvent::HANDLED_RESULT::kStop;
 
                     if (Settings::VerboseLog())
-                        REX::INFO("Slide: on{}", PlayPending ? "" : ", no clip of its own");
+                        REX::INFO("Slide: on, start clip {}, loop {}, end {}", StartRule.Start, StartRule.Loop, StartRule.End);
 
                     return;
                 }
@@ -662,18 +756,24 @@ namespace Slide
 
     void Tick(RE::PlayerCharacter* Player, float Delta)
     {
-        if (!Player || Current.load() == Phase::kOff)
+        if (!Player)
             return;
+
+        if (Current.load() == Phase::kOff)
+        {
+            StopStrayLoop(Player, Delta);
+            return;
+        }
 
         if (!Settings::Slide())
         {
-            End(Player, "option turned off");
+            End(Player, "option turned off", EndKind::kAborted);
             return;
         }
 
         if (!InFirstPerson(Player))
         {
-            End(Player, "third person");
+            End(Player, "third person", EndKind::kAborted);
             return;
         }
 
@@ -688,7 +788,7 @@ namespace Slide
         }
         else if (Crouched || Lived >= CrouchTimeout)
         {
-            End(Player, Crouched ? "not crouched any more" : "the crouch was refused");
+            End(Player, Crouched ? "not crouched any more" : "the crouch was refused", Crouched ? EndKind::kCancelled : EndKind::kAborted);
             return;
         }
 
@@ -705,15 +805,20 @@ namespace Slide
         if (PlayPending)
         {
             PlayPending = Sprint::InSprintingEquip();
-            Played = Send(Player, "MWB_SlidePlay");
+            SetNext(Player, StartRule.Loop ? NextClip::kLoop : StartRule.End ? NextClip::kEnd : NextClip::kIdle);
+            Played = Send(Player, StartRule.Start ? "MWB_SlidePlay" : "MWB_SlideLoopPlay");
             PlayPending = PlayPending && !Played;
+        }
+        else
+        {
+            KeepLoop(Player, Delta);
         }
 
         if (Elapsed >= Duration)
         {
             if (SlopeHold.load() <= 0.0f)
             {
-                End(Player, HeldBySlope ? "done, held by the slope until it stopped" : "done", true);
+                End(Player, HeldBySlope ? "done, held by the slope until it stopped" : "done", EndKind::kFinished);
                 return;
             }
 
@@ -747,6 +852,10 @@ namespace Slide
         OwnClip = false;
         Played = false;
         Crouched = false;
+        LoopRetry = 0.0f;
+        LoopWatch = false;
+        StrayLoop = 0.0f;
+        StartRule = { .Start = false };
         SoundPending = false;
         HaveSprintMovement = false;
         ImpactSetsSearched = false;

@@ -41,14 +41,14 @@ namespace
 
         if (!Weapon)
         {
-            Panel::DrawMuted(Client, Panel::Tr("Exclusions_NoWeapon", "Equip a weapon to see what Modern Weapon Behavior does with it."));
+            Panel::DrawMuted(Client, Panel::Tr("Exclusions_NoWeapon", "Equip a weapon to see which features it uses."));
             return;
         }
 
         (void)dmui::DrawLabeledValue(Client, Panel::FormLabel(*Weapon->Base), Panel::FormOrigin(*Weapon->Base), { .valueStyle = { .tone = dmui::TextTone::kMuted } });
         (void)dmui::DrawStyledText(Client,
             Panel::Tr("Exclusions_About",
-                "Exclude a feature to take it away from this weapon, or from every weapon with the chosen keyword. It applies at once; Restore brings it back."),
+                "Exclude a feature to remove it from this weapon or from every weapon with the chosen keyword. It takes effect immediately, and you can bring it back with Restore."),
             { .tone = dmui::TextTone::kMuted, .wrapped = true });
         dmui::ui::Spacing();
 
@@ -121,7 +121,7 @@ namespace
 
         if (Mine.empty())
         {
-            (void)dmui::DrawStyledText(Client, Panel::Tr("Exclusions_None", "You have not excluded anything yet."), { .tone = dmui::TextTone::kMuted, .wrapped = true });
+            (void)dmui::DrawStyledText(Client, Panel::Tr("Exclusions_None", "You haven't excluded anything yet."), { .tone = dmui::TextTone::kMuted, .wrapped = true });
             return;
         }
 

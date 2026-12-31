@@ -48,66 +48,74 @@ namespace
         static const std::vector<GroupText> List{
             { Panel::Loc("FeatureGroup_Reload", "Reload"),
                 {
-                    { Panel::Loc("Features_LoopedReload", "Looped reload"), Panel::Loc("Features_LoopedReload_Info", "Shotguns and other weapons that load one round at a time loop the reload until the magazine is full or you stop it, as in Fallout 76."),
+                    { Panel::Loc("Features_LoopedReload", "Looped reload"), Panel::Loc("Features_LoopedReload_Info", "Weapons that load one round at a time loop the reload until the magazine is full or you stop it, just like in FO76 and Starfield."),
                         Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_SightedReload", "Sighted reload"), Panel::Loc("Features_SightedReload_Info", "Reloading while aiming keeps the sights up, with the weapon's own aimed reload clips."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_TacticalReload", "Tactical reload"), Panel::Loc("Features_TacticalReload_Info", "A reload with rounds left plays a faster tactical reload clip."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_BulletInTheChamber", "Bullet in the chamber"), Panel::Loc("Features_BulletInTheChamber_Info", "A reload with rounds left fills the magazine to its capacity plus one."), Source::Option, Option::BulletInChamber },
-                    { Panel::Loc("Features_DropUnspentAmmo", "Drop unspent ammo"), Panel::Loc("Features_DropUnspentAmmo_Info", "A reload with rounds left drops them on the ground."), Source::Option, Option::DropUnspentAmmo },
-                    { Panel::Loc("Features_ManualReload", "Manual reload"), Panel::Loc("Features_ManualReload_Info", "Only the reload button reloads; the trigger dry fires on an empty magazine."), Source::Option, Option::ManualReload },
+                    { Panel::Loc("Features_SightedReload", "Sighted reload"), Panel::Loc("Features_SightedReload_Info", "Lets you keep aiming while reloading, just like in COD and similar games."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_TacticalReload", "Tactical reload"), Panel::Loc("Features_TacticalReload_Info", "Plays a different reload animation when there are still rounds in the magazine."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_BulletInTheChamber", "Bullet in the chamber"), Panel::Loc("Features_BulletInTheChamber_Info", "Reloading with rounds left in the magazine fills it to its capacity plus one."), Source::Option, Option::BulletInChamber },
+                    { Panel::Loc("Features_DropUnspentAmmo", "Drop unspent ammo"), Panel::Loc("Features_DropUnspentAmmo_Info", "Reloading with rounds left in the magazine drops them on the ground."), Source::Option, Option::DropUnspentAmmo },
+                    { Panel::Loc("Features_ManualReload", "Manual reload"), Panel::Loc("Features_ManualReload_Info", "Your weapon only reloads when you press the reload button."), Source::Option, Option::ManualReload },
                     { Panel::Loc("Features_QuickReload", "Quick reload"), Panel::Loc("Features_QuickReload_Info", "The emptier the magazine, the faster the reload."), Source::Weapon, std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Movement", "Movement"),
                 {
-                    { Panel::Loc("Features_SprintTransitions", "Sprint transitions"), Panel::Loc("Features_SprintTransitions_Info", "Clips for starting and stopping the sprint, and for drawing a weapon while sprinting."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_TacticalSprint", "Tactical sprint"), Panel::Loc("Features_TacticalSprint_Info", "Pressing sprint again while sprinting runs faster, draining more action points."), Source::Option, Option::TacticalSprint },
-                    { Panel::Loc("Features_Slide", "Slide"), Panel::Loc("Features_Slide_Info", "Crouching while sprinting slides forward, with its own sound for each surface. Slopes carry it on; climbs cut it short."), Source::Option, Option::Slide },
-                    { Panel::Loc("Features_CrouchCollision", "Crouch collision"), Panel::Loc("Features_CrouchCollision_Info", "Crouching makes your body shorter, so you can get under low obstacles. Under one, you stay crouched until there is room to stand."),
+                    { Panel::Loc("Features_SprintTransitions", "Sprint transitions"), Panel::Loc("Features_SprintTransitions_Info", "Custom animations for starting and stopping a sprint, and for equipping a weapon while sprinting."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_TacticalSprint", "Tactical sprint"), Panel::Loc("Features_TacticalSprint_Info", "Press the sprint button again while sprinting to run even faster."), Source::Option, Option::TacticalSprint },
+                    { Panel::Loc("Features_Slide", "Slide"), Panel::Loc("Features_Slide_Info", "Crouch while sprinting to slide forward. You go faster downhill, and going uphill ends the slide."), Source::Option, Option::Slide },
+                    { Panel::Loc("Features_CrouchCollision", "Crouch collision"), Panel::Loc("Features_CrouchCollision_Info", "Makes your collision shorter while crouched, so you can go under low obstacles."),
                         Source::Option, Option::CrouchCollision },
-                    { Panel::Loc("Features_ThirdPersonSprintFieldOfView", "Third person sprint field of view"), Panel::Loc("Features_ThirdPersonSprintFieldOfView_Info", "The wider field of view of the sprint in third person."), Source::Option, Option::ThirdPersonSprintFOV },
+                    { Panel::Loc("Features_ThirdPersonSprintFieldOfView", "Third person sprint field of view"), Panel::Loc("Features_ThirdPersonSprintFieldOfView_Info", "The vanilla effect that widens the field of view while sprinting in third person."), Source::Option, Option::ThirdPersonSprintFOV },
                     { Panel::Loc("Features_FullEquipOnWeaponSwitch", "Full equip on weapon switch"), Panel::Loc("Features_FullEquipOnWeaponSwitch_Info", "Switching weapons plays the full equip animation instead of the quick one."), Source::Option, Option::FullEquipOnSwitch },
                 } },
             { Panel::Loc("FeatureGroup_Weapon", "Weapon"),
                 {
-                    { Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack", "Inspect, ammo check and special attack"), Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack_Info", "Clips played from a hotkey or a mod's script. The ammo check shows how full the magazine is."),
+                    { Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack", "Inspect, ammo check and special attack"), Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack_Info", "New animations that can be called from a hotkey or from a mod's script. The ammo check also shows how full the magazine is."),
                         Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_FireModeSwitch", "Fire mode switch"), Panel::Loc("Features_FireModeSwitch_Info", "Switches between automatic and semi-automatic with a clip and a pose for each mode; the choice stays in the save."), Source::Weapon,
+                    { Panel::Loc("Features_FireModeSwitch", "Fire mode switch"), Panel::Loc("Features_FireModeSwitch_Info", "Lets you switch between automatic and semi-automatic on the fly with a custom animation."), Source::Weapon,
                         std::nullopt },
-                    { Panel::Loc("Features_SlideLock", "Slide lock"), Panel::Loc("Features_SlideLock_Info", "With an empty magazine the slide or bolt stays back until the reload."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_LastShot", "Last shot"), Panel::Loc("Features_LastShot_Info", "The last round of the magazine plays its own fire clip."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_AimInAndAimOut", "Aim in and aim out"), Panel::Loc("Features_AimInAndAimOut_Info", "Clips for raising and lowering the sights."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_LowerAndRaiseTheWeapon", "Lower and raise the weapon"), Panel::Loc("Features_LowerAndRaiseTheWeapon_Info", "A hotkey lowers the weapon and raises it again."), Source::Always, std::nullopt },
-                    { Panel::Loc("Features_ActionsCutTheEquip", "Actions cut the equip"), Panel::Loc("Features_ActionsCutTheEquip_Info", "Firing, aiming, bashing, throwing a grenade, reloading or a weapon action cuts the draw animation short; jumping and sprinting carry on over it. First person."),
+                    { Panel::Loc("Features_SlideLock", "Slide lock"), Panel::Loc("Features_SlideLock_Info", "The slide or bolt stays back when the magazine is empty."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_ViewmodelInertia", "Weapon inertia"), Panel::Loc("Features_ViewmodelInertia_Info", "Your weapon smoothly reacts when you look around, move, jump and land in first person."),
+                        Source::Option, Option::ViewmodelInertia },
+                    { Panel::Loc("Features_WallProximity", "Wall proximity"), Panel::Loc("Features_WallProximity_Info", "Your weapon pulls back when you get too close to walls and objects in first person."),
+                        Source::Option, Option::WallProximity },
+                    { Panel::Loc("Features_HitReaction", "Hit reaction"), Panel::Loc("Features_HitReaction_Info", "Your weapon is pushed away from the direction of the hits you take in first person."),
+                        Source::Option, Option::HitReaction },
+                    { Panel::Loc("Features_VanillaMovement", "Vanilla weapon movement"), Panel::Loc("Features_VanillaMovement_Info", "Lets you tone down or turn off the movement that the vanilla weapons already do when you turn, stop, crouch and jump, and stops them from lowering near objects."),
+                        Source::Option, std::nullopt },
+                    { Panel::Loc("Features_LastShot", "Last shot"), Panel::Loc("Features_LastShot_Info", "A different firing animation for the last round in the magazine."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_AimInAndAimOut", "Aim in and aim out"), Panel::Loc("Features_AimInAndAimOut_Info", "Custom animations for entering and leaving ADS."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_LowerAndRaiseTheWeapon", "Lower and raise the weapon"), Panel::Loc("Features_LowerAndRaiseTheWeapon_Info", "Lets you lower and raise your weapon with a hotkey."), Source::Always, std::nullopt },
+                    { Panel::Loc("Features_ActionsCutTheEquip", "Actions cut the equip"), Panel::Loc("Features_ActionsCutTheEquip_Info", "You can fire, aim, bash, reload, etc. without waiting for the equip animation to finish. First person only."),
                         Source::Always, std::nullopt },
-                    { Panel::Loc("Features_SightedFireJiggle", "Sighted fire jiggle"), Panel::Loc("Features_SightedFireJiggle_Info", "The weapon shakes a little after each shot fired while aiming."), Source::Option, Option::SightedFireJiggle },
-                    { Panel::Loc("Features_WeaponZoomMatchesTheWorld", "Weapon zoom matches the world"), Panel::Loc("Features_WeaponZoomMatchesTheWorld_Info", "Aiming with a zoom magnifies the weapon and the scope as much as the world, even with a different weapon field of view."),
+                    { Panel::Loc("Features_SightedFireJiggle", "Sighted fire jiggle"), Panel::Loc("Features_SightedFireJiggle_Info", "The vanilla shake that your weapon does after each shot while aiming."), Source::Option, Option::SightedFireJiggle },
+                    { Panel::Loc("Features_WeaponZoomMatchesTheWorld", "Weapon zoom matches the world"), Panel::Loc("Features_WeaponZoomMatchesTheWorld_Info", "Fixes a vanilla issue that zooms your weapon and scope too much when the world and weapon fields of view are different."),
                         Source::Option, Option::ViewmodelZoomMatchesWorld },
-                    { Panel::Loc("Features_AimSwayAndHoldBreath", "Aim sway and hold breath"), Panel::Loc("Features_AimSwayAndHoldBreath_Info", "Scopes sway, and the breath key steadies them, with the game's scopes, 3D scopes and, if you want, without a scope."),
+                    { Panel::Loc("Features_AimSwayAndHoldBreath", "Aim sway and hold breath"), Panel::Loc("Features_AimSwayAndHoldBreath_Info", "Your aim sways and you can hold your breath to steady it. Works with vanilla scopes, 3D scopes and even without a scope."),
                         Source::Option, std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Combat", "Combat"),
                 {
-                    { Panel::Loc("Features_HoldToBlock", "Hold to block"), Panel::Loc("Features_HoldToBlock_Info", "Melee: the block lasts while you hold the button."), Source::Option, Option::HoldBlock },
-                    { Panel::Loc("Features_FireWhileSprinting", "Fire while sprinting"), Panel::Loc("Features_FireWhileSprinting_Info", "Firing while sprinting does not stop the sprint."), Source::Option, Option::FireWhileSprinting },
-                    { Panel::Loc("Features_FireChargedShotOnFullCharge", "Fire charged shot on full charge"), Panel::Loc("Features_FireChargedShotOnFullCharge_Info", "Charged weapons fire by themselves when the charge is full."), Source::Option, Option::FusionCharge },
+                    { Panel::Loc("Features_HoldToBlock", "Hold to block"), Panel::Loc("Features_HoldToBlock_Info", "With melee weapons, you keep blocking for as long as you hold the button."), Source::Option, Option::HoldBlock },
+                    { Panel::Loc("Features_FireWhileSprinting", "Fire while sprinting"), Panel::Loc("Features_FireWhileSprinting_Info", "Lets you fire your guns while sprinting."), Source::Option, Option::FireWhileSprinting },
+                    { Panel::Loc("Features_FireChargedShotOnFullCharge", "Fire charged shot on full charge"), Panel::Loc("Features_FireChargedShotOnFullCharge_Info", "Charged weapons fire on their own at full charge, similar to Destiny 2's fusion rifles."), Source::Option, Option::FusionCharge },
                     { Panel::Loc("Features_HoldToFireSemiAutomatic", "Hold to fire semi-automatic"), Panel::Loc("Features_HoldToFireSemiAutomatic_Info", "Semi-automatic guns keep firing while you hold the trigger."), Source::Option, Option::SemiAutoHold },
-                    { Panel::Loc("Features_Overpenetration", "Overpenetration"), Panel::Loc("Features_Overpenetration_Info", "Shots go through up to three targets in a row and stop at the first wall."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_Ricochet", "Ricochet"), Panel::Loc("Features_Ricochet_Info", "Shots bounce once off walls and floors, with half the damage."), Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_InstantHit", "Instant hit"), Panel::Loc("Features_InstantHit_Info", "Projectiles that stick where they land hit at once, like a bullet, instead of flying there."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_Overpenetration", "Overpenetration"), Panel::Loc("Features_Overpenetration_Info", "Shots go through up to three targets and stop at the first wall."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_Ricochet", "Ricochet"), Panel::Loc("Features_Ricochet_Info", "Shots bounce once off walls and floors, dealing half the damage."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_InstantHit", "Instant hit"), Panel::Loc("Features_InstantHit_Info", "Projectiles that stick where they land hit instantly, like a bullet."), Source::Weapon, std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Animation", "Animation"),
                 {
-                    { Panel::Loc("Features_AnimationReplacer", "Animation replacer"), Panel::Loc("Features_AnimationReplacer_Info", "Plays another animation file for a clip when the weapon's conditions pass: ammo, aiming, movement, perks and more."),
+                    { Panel::Loc("Features_AnimationReplacer", "Animation replacer"), Panel::Loc("Features_AnimationReplacer_Info", "Replaces animations in real time based on a set of conditions, similar to Skyrim's Open Animation Replacer."),
                         Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_ArmAnimations", "Arm animations"), Panel::Loc("Features_ArmAnimations_Info", "Animations for one arm over the weapon, such as using a stimpak with the left hand."), Source::Mods, std::nullopt },
-                    { Panel::Loc("Features_AnimationAnnotations", "Animation annotations"), Panel::Loc("Features_AnimationAnnotations_Info", "An animation can fire another ammo (from the weapon or the left hand), use an item, cast a spell or send its own events."), Source::Mods, std::nullopt },
-                    { Panel::Loc("Features_ThirdPersonFixes", "Third person fixes"), Panel::Loc("Features_ThirdPersonFixes_Info", "Fixes to the vanilla third person weapon animations: reloads, bolt action timing and the automatic fire rate."), Source::Always,
+                    { Panel::Loc("Features_ArmAnimations", "Arm animations"), Panel::Loc("Features_ArmAnimations_Info", "Animations that only use one arm, so your weapon stays on the screen. Using a stimpak with the left hand, for example."), Source::Mods, std::nullopt },
+                    { Panel::Loc("Features_AnimationAnnotations", "Animation annotations"), Panel::Loc("Features_AnimationAnnotations_Info", "Mods can fire any ammo, use an item or cast a spell from any animation."), Source::Mods, std::nullopt },
+                    { Panel::Loc("Features_ThirdPersonFixes", "Third person fixes"), Panel::Loc("Features_ThirdPersonFixes_Info", "Fixes for vanilla third person issues related to reloads, bolt action weapons and the automatic fire rate."), Source::Always,
                         std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Interface", "Interface"),
                 {
-                    { Panel::Loc("Features_WeaponHUD", "Weapon HUD"), Panel::Loc("Features_WeaponHUD_Info", "Replaces the ammo counter with a weapon module: name, ammo, fire mode, grenades and magazines."), Source::Option, Option::WeaponHUD },
-                    { Panel::Loc("Features_Exclusions", "Exclusions"), Panel::Loc("Features_Exclusions_Info", "Take any feature away from a weapon or from every weapon with a keyword, on Tools > Exclusions."), Source::Always, std::nullopt },
+                    { Panel::Loc("Features_WeaponHUD", "Weapon HUD"), Panel::Loc("Features_WeaponHUD_Info", "Replaces the vanilla ammo counter with a new HUD that shows more information about your equipped weapon."), Source::Option, Option::WeaponHUD },
+                    { Panel::Loc("Features_Exclusions", "Exclusions"), Panel::Loc("Features_Exclusions_Info", "Lets you remove features from any weapon or keyword, in Tools > Exclusions."), Source::Always, std::nullopt },
                 } },
         };
 
@@ -127,10 +135,10 @@ namespace
         switch (Feature.From)
         {
         case Source::Weapon:
-            Panel::DrawMuted(Client, Separated(Panel::Tr("Features_FromWeapons", "for the weapons whose mods turn it on")));
+            Panel::DrawMuted(Client, Separated(Panel::Tr("Features_FromWeapons", "for weapons with support for it")));
             break;
         case Source::Mods:
-            Panel::DrawMuted(Client, Separated(Panel::Tr("Features_FromMods", "for the mods that use it")));
+            Panel::DrawMuted(Client, Separated(Panel::Tr("Features_FromMods", "for mods that use it")));
             break;
         case Source::Always:
             Panel::DrawMuted(Client, Separated(Panel::Tr("Features_AlwaysOn", "always on")));
@@ -163,8 +171,7 @@ namespace Panel
         (void)Client.DrawSectionHeader(Tr("Page_Features", "Features").c_str());
         DrawMuted(Client,
             Tr("Features_About",
-                "Everything Modern Weapon Behavior does. Weapon features work with the weapons whose mods turn them on in their JSON files; "
-                "settings are on the Settings pages."));
+                "Everything that MWB does. Weapon features only work with weapons whose mods support them. The others can be changed in the Settings pages."));
         dmui::ui::Spacing();
 
         for (const auto& Group : Groups())

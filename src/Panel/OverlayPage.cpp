@@ -79,7 +79,7 @@ namespace
 
     void DrawClips(dmui::Client& Client, const DebugTrace::Snapshot& State, const std::vector<AnimationReplacer::ClipPlay>& Plays)
     {
-        DrawHeading(Client, Panel::Tr("Overlay_Clips", "Clips playing"));
+        DrawHeading(Client, Panel::Tr("Overlay_Clips", "Current animations"));
 
         if (State.Clips.empty())
         {
@@ -121,7 +121,7 @@ namespace
         }
 
         if (Drawn == 0)
-            Panel::DrawMuted(Client, Panel::Tr("Overlay_NoRule", "No rule checked in the last 10 seconds."));
+            Panel::DrawMuted(Client, Panel::Tr("Overlay_NoRule", "No rules were checked in the last 10 seconds."));
     }
 
     void DrawEvents(dmui::Client& Client)
@@ -152,7 +152,7 @@ namespace
 
         if (!State.HasPlayer)
         {
-            Panel::DrawMuted(Client, Panel::Tr("Overlay_Waiting", "Waiting for the game."));
+            Panel::DrawMuted(Client, Panel::Tr("Overlay_Waiting", "Waiting for the game..."));
             return;
         }
 
@@ -200,7 +200,7 @@ namespace Panel
     void RegisterOverlay(dmui::Client& Client)
     {
         const auto Added = Client.AddPage(
-            { .id = "debug-overlay", .displayName = Panel::Tr("Overlay_Name", "Debug overlay").c_str(), .summary = Panel::Tr("Overlay_Summary", "Clips, replacements and animation events while you play.").c_str(), .kind = DMUI_PAGE_KIND_OVERLAY, .iconName = "bug" },
+            { .id = "debug-overlay", .displayName = Panel::Tr("Overlay_Name", "Debug overlay").c_str(), .summary = Panel::Tr("Overlay_Summary", "Animations, replacements and animation events while you play.").c_str(), .kind = DMUI_PAGE_KIND_OVERLAY, .iconName = "bug" },
             [&Client] { Draw(Client); });
 
         if (!Added)

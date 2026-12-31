@@ -24,7 +24,7 @@ namespace
 
     constexpr int WeaponLockTries = 50;
 
-    constexpr std::array<std::pair<Feature, Panel::Text>, 19> FeatureLabels{ {
+    constexpr std::array<std::pair<Feature, Panel::Text>, 22> FeatureLabels{ {
         { Feature::LoopedReload, Panel::Loc("Feature_LoopedReload", "Looped reload") },
         { Feature::SprintTransitions, Panel::Loc("Feature_SprintTransitions", "Sprint transitions") },
         { Feature::SightedReload, Panel::Loc("Feature_SightedReload", "Sighted reload") },
@@ -44,6 +44,9 @@ namespace
         { Feature::Ricochet, Panel::Loc("Feature_Ricochet", "Ricochet") },
         { Feature::InstantHit, Panel::Loc("Feature_InstantHit", "Instant hit") },
         { Feature::QuickReload, Panel::Loc("Feature_QuickReload", "Quick reload") },
+        { Feature::ViewmodelInertia, Panel::Loc("Feature_ViewmodelInertia", "Weapon inertia") },
+        { Feature::WallProximity, Panel::Loc("Feature_WallProximity", "Wall proximity") },
+        { Feature::HitReaction, Panel::Loc("Feature_HitReaction", "Hit reaction") },
     } };
 }
 

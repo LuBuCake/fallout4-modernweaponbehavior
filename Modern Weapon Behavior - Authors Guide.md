@@ -1,14 +1,14 @@
 # Modern Weapon Behavior: guide for weapon authors
 
-This guide shows how to give your weapons the features of Modern Weapon Behavior (MWB): looped reloads, sprint
-transitions, sighted reloads, aim in and aim out clips, tactical reloads, inspect and ammo check, slide lock, fire
-mode switch, and more.
+Welcome to the guide for Modern Weapon Behavior (MWB)! Here you'll find everything you need to bring its features to your
+weapon mods: bullet counted reloads, sprint and ADS transitions, sighted and tactical reloads, inspection and ammo check
+animations, slide lock, fire mode switch and more.
 
-Most features are turned on per weapon with a small `.json` file that your mod ships. The rest are animation
-annotations or IDLE records that work with any animation. Players never edit anything.
+Most features are enabled per weapon with a small `.json` file that ships with your mod. The others are animation
+annotations or IDLE records that work with any animation. Your players never have to edit anything.
 
-Modern Weapon Behavior also has features that work on every weapon by themselves. This guide only covers them where
-your weapon may need something from you.
+MWB also has features that work with every weapon on their own. This guide only covers the ones that may need something
+from you.
 
 ## Contents
 
@@ -30,6 +30,9 @@ your weapon may need something from you.
   - [Fire mode switch](#fire-mode-switch)
   - [Shots: overpenetration, ricochet and instant hit](#shots-overpenetration-ricochet-and-instant-hit)
   - [Quick reload](#quick-reload)
+  - [Weapon inertia](#weapon-inertia)
+  - [Wall proximity](#wall-proximity)
+  - [Hit reaction](#hit-reaction)
   - [Animation replacer](#animation-replacer)
 - **Every gun (no JSON)**
   - [Bullet in the chamber](#bullet-in-the-chamber)
@@ -45,7 +48,7 @@ your weapon may need something from you.
   - [More rounds in the magazine: `MWB.LoadRounds`](#more-rounds-in-the-magazine-mwbloadrounds)
   - [Events for the weapon's behavior: `MWB.NotifyWeaponGraph`](#events-for-the-weapons-behavior-mwbnotifyweapongraph)
 - **Reference**
-  - [Clips](#clips)
+  - [Animations](#animations)
   - [Annotations](#annotations)
   - [Player settings](#player-settings)
   - [Troubleshooting](#troubleshooting)
@@ -54,10 +57,10 @@ your weapon may need something from you.
 
 ## Quick start
 
-1. **Make the clips** for the features you want (for example `WPNReloadCropped.hkx` for a looped reload) and put
-   them in your weapon's animation folder, next to its other clips. See [Clips](#clips).
-2. **Write a `.json` file** named after your mod (for example `MyWeapons.json`) that lists your weapon and turns the
-   features on:
+1. **Create the animations** for the features you want (`WPNReloadCropped.hkx` for a looped reload, for example) and put
+   them in your weapon's animation folder, next to the other ones. See [Animations](#animations).
+2. **Create a `.json` file** named after your mod (`MyWeapons.json`, for example) that lists your weapon and enables its
+   features:
 
    ```json
    {
@@ -67,27 +70,27 @@ your weapon may need something from you.
    }
    ```
 
-3. **Ship it** in `Data\F4SE\Plugins\MWB\`, next to this guide.
-4. **Recommended: generate your weapon's AnimTextData** with Modern Weapon Behavior installed (see
+3. **Ship it** in `Data\F4SE\Plugins\MWB\`.
+4. **Generate your weapon's AnimTextData** with MWB installed. This is recommended but not required (see
    [Before you start](#before-you-start)).
-5. **Test.** `MWB.log` lists every entry it read and any problem with it (see [Troubleshooting](#troubleshooting)).
+5. **Test it.** `MWB.log` lists every entry it has read and any problem found in them (see
+   [Troubleshooting](#troubleshooting)).
 
 ---
 
 ## Before you start
 
-**Your weapon must use the vanilla gun behavior.** The features live in Modern Weapon Behavior's version of the
-vanilla gun behavior (`GunBehavior.hkx` in first person, `WeaponBehavior.hkx` in third person). A weapon whose
-animations use these, as nearly every gun does, gets them. A weapon with a behavior file of its own does not.
+**Your weapon must use the vanilla gun behavior.** MWB's features live in its own version of `GunBehavior.hkx` (1st
+person) and `WeaponBehavior.hkx` (3rd person). Nearly every gun already uses them, so there is nothing to do. If your
+weapon has a custom behavior file instead, it will not have access to most of them.
 
-**AnimTextData is recommended, not required.** Modern Weapon Behavior loads a clip from this guide even when it's
-missing from your weapon's AnimTextData (`Meshes\AnimTextData\`), so a new clip works as soon as the file is in the
-weapon's animation folder. Generating the AnimTextData is still recommended: it's how the game expects weapon
-animations to ship. When you add one of the clips in this guide, generate it again in the Creation Kit, **with Modern
-Weapon Behavior installed and active**, so the Creation Kit sees its behaviors and your new clips:
+**AnimTextData is recommended, not required.** MWB loads any animation from this guide even when it's missing from your
+weapon's AnimTextData (`Meshes\AnimTextData\`), so a new animation works as soon as you drop it in the weapon's animation
+folder. You should still generate it, since that's how the game expects weapon animations to ship. Do it again whenever
+you add one of the animations from this guide, **with MWB installed and active** so the Creation Kit can see its behaviors:
 
-1. **Delete your mod's current `Meshes\AnimTextData` folder.** The Creation Kit doesn't regenerate AnimTextData that
-   already exists for the plugin.
+1. **Delete your mod's current `Meshes\AnimTextData` folder**, because the Creation Kit doesn't regenerate what already
+   exists for the plugin.
 2. Generate it again from the command line:
 
    ```
@@ -96,18 +99,18 @@ Weapon Behavior installed and active**, so the Creation Kit sees its behaviors a
 
 3. Ship the new `Meshes\AnimTextData` folder from the output folder with your mod.
 
-Don't use `--forceAll` instead of deleting the folder: it also regenerates the AnimTextData of every master plugin,
-thousands of files your mod shouldn't ship.
+**OBS**: Don't use `--forceAll` instead of deleting the folder. It also regenerates the AnimTextData of every master
+plugin, which means thousands of files that your mod shouldn't ship.
 
-**Let players know.** List Modern Weapon Behavior as a requirement (or an optional one) on your mod page. Its
-behavior files must win over other mods that replace the same files.
+**Let your players know.** List MWB as a requirement (or as an optional one) on your mod page, and tell them that its
+behavior files must win over any other mod that replaces the same files.
 
 ---
 
 ## The JSON file
 
-A file lists weapons under `"entries"`. Each entry names a weapon, a keyword shared by several weapons, or a form
-list holding weapons and keywords, and turns on the features it uses:
+Every file has a list called `"entries"`. Each entry points to a weapon, to a keyword shared by several weapons or to a form
+list with weapons and keywords, and enables the features that it uses:
 
 ```json
 {
@@ -163,10 +166,13 @@ Each entry has **one** of `keyword`, `weapon` or `formList`, and at least one fe
 | `fireLast` | No | [Last shot](#last-shot) |
 | `overpenetration`, `ricochet`, `instantHit` | No | [Shots](#shots-overpenetration-ricochet-and-instant-hit) |
 | `quickReload` | No | [Quick reload](#quick-reload) |
+| `viewmodelInertia` | No | [Weapon inertia](#weapon-inertia) |
+| `wallProximity` | No | [Wall proximity](#wall-proximity) |
+| `hitReaction` | No | [Hit reaction](#hit-reaction) |
 | `animationReplacements` | No | [Animation replacer](#animation-replacer) (a list of rules, not `true`/`false`) |
 
-**Turning a feature on:** `true` turns it on with its default options. An object (`{ "delay": 0.25 }`) turns it on
-and changes only the options it lists. `{}` is the same as `true`. `false`, or leaving the key out, keeps it off.
+**Enabling a feature:** `true` enables it with the default options. An object (`{ "delay": 0.25 }`) enables it and changes
+only the options that you list, so `{}` is the same as `true`. Use `false`, or just leave the key out, to keep it disabled.
 
 ### Rules
 
@@ -177,22 +183,26 @@ and changes only the options it lists. `{}` is the same as `true`. `false`, or l
     the line and column.
   - An entry with a bad value (a keyword or weapon that doesn't exist) is skipped alone.
   - A bad option (a negative delay, a slide lock without bones) skips only that feature.
-- **Several entries for the same weapon:** an entry naming the weapon wins over keyword entries. A weapon inside a
-  form list counts as named, right after the entries that name it directly; a keyword inside a form list counts as a
-  keyword entry, after the ones written directly. Among keyword entries, the first one read wins (files are read in
-  alphabetical order). This lets one keyword entry cover a family of weapons
-  and a weapon entry change one of them. The tactical reload is the only exception (see its section).
+- **Several entries for the same weapon:** the most specific one wins, in this order:
+  1. an entry naming the weapon;
+  2. a form list with the weapon in it;
+  3. an entry with one of its keywords;
+  4. a form list with one of its keywords.
+
+  Between two entries of the same kind the first one read wins, and files are read in alphabetical order. This lets you cover
+  a family of weapons with one keyword entry and change a single one of them with a weapon entry. The tactical reload is the
+  only exception (see its section).
 - **Name your file after your mod**, so it never replaces another mod's file.
 
 ### Form lists
 
-A `formList` entry gives its features to every weapon in the list and to every weapon with a keyword in the list, so a
-family of weapons can be kept in one FLST instead of one entry each.
+A `formList` entry enables its features for every weapon in the list and for every weapon that has one of the keywords in the
+list, so you can keep a whole family of weapons in one FLST instead of writing one entry for each.
 
 - Only weapons (WEAP) and keywords (KYWD) count. Anything else in the list is ignored, and a form list inside the list
   is not opened.
-- The list is read when Modern Weapon Behavior checks a weapon (when it is equipped), not only at startup, so forms
-  your scripts add with `FormList.AddForm` count too, from the next time the weapon is equipped.
+- The list is read whenever MWB checks a weapon (when it's equipped) and not only at startup. This means that forms added by
+  your scripts with `FormList.AddForm` also count, starting from the next time the weapon is equipped.
 - `MWB.log` says, at startup, how many weapons and keywords the list holds and how many other items it ignores.
 - Exclusions take `formList` too.
 
@@ -200,9 +210,9 @@ family of weapons can be kept in one FLST instead of one entry each.
 
 ## Exclusions
 
-An exclusion takes features away from a weapon, whatever turns them on: another mod's `.json` entry, a keyword
-entry, or a feature that is on for every gun (such as [Bullet in the chamber](#bullet-in-the-chamber)). Exclusions go
-in their own folder, `Data\F4SE\Plugins\MWB\Exclusions\`, one file per mod:
+An exclusion removes features from a weapon, no matter what enabled them: another mod's `.json`, a keyword entry or a feature
+that works with every gun (like [Bullet in the chamber](#bullet-in-the-chamber)). Exclusions have their own folder,
+`Data\F4SE\Plugins\MWB\Exclusions\`, with one file per mod:
 
 ```json
 {
@@ -217,13 +227,13 @@ in their own folder, `Data\F4SE\Plugins\MWB\Exclusions\`, one file per mod:
   and `keyword`, `weapon` or `formList`), and lists in `exclude` the features it never gets.
 - `exclude` takes the feature keys of the JSON file (`loopedReload`, `sprintTransitions`, `sightedReload`,
   `tacticalReload`, `inspect`, `ammoCheck`, `specialAttack`, `slideLock`, `fireModeSwitch`, `aimDownSight`, `slide`, `fireLast`,
-  `overpenetration`, `ricochet`, `instantHit`, `quickReload`),
+  `overpenetration`, `ricochet`, `instantHit`, `quickReload`, `viewmodelInertia`, `wallProximity`,
+  `hitReaction`),
   `bulletInChamber`, `dropUnspentAmmo` (the player option that drops the rounds left in the magazine on the ground when
   reloading) and `manualReload` (the player option that stops the automatic reload on an empty magazine: an excluded
   weapon still reloads on its own).
-- An exclusion always wins, whatever the order of the files. An unknown name in `exclude` is reported in the log and
-  ignored; the rest of the entry still counts.
-- Modern Weapon Behavior ships `Exclusions\Fallout4.json` (the installer's recommended *Default exclusions* option),
+- An exclusion always wins, whatever the order of the files. An unknown name in `exclude` is reported in the log and ignored, but the rest of the entry still counts.
+- MWB ships `Exclusions\Fallout4.json` (the installer's recommended *Default exclusions* option),
   which takes the round in the chamber away from the vanilla and DLC revolvers, the Double-Barrel Shotgun and the
   weapons without a chamber (Flamer, Minigun, Broadsider, Cryolator, Junk Jet, Thirst Zapper). **Revolvers from your mod need an exclusion of
   their own**: the game cannot tell a revolver apart.
@@ -232,8 +242,8 @@ in their own folder, `Data\F4SE\Plugins\MWB\Exclusions\`, one file per mod:
 
 ## Looped reload
 
-*First and third person.* The weapon reloads one shell per pass and loops until the magazine is full, as in
-Fallout 76 and Starfield.
+*First and third person.* MWB brings the FO76/Starfield way of doing bullet counted reloads. The weapon inserts one shell per
+loop and keeps looping until the magazine is full.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyShotgun", "loopedReload": true }
@@ -241,51 +251,49 @@ Fallout 76 and Starfield.
 
 | Option | Default | Description |
 |---|---|---|
-| `delay` | `0` | Extra seconds to wait before the next pass. Usually not needed. Keep it short: it must end before the `reloadEnd` of `WPNReloadCropped`. |
+| `delay` | `0` | Extra seconds to wait before the next loop. You usually don't need it. Keep it short, since it must end before the `reloadEnd` of `WPNReloadCropped`. |
 
-**How the clips work**
+**How the animations work**
 
-- `WPNReload` plays the start of the reload and the first pass. `WPNReloadCropped` plays every following pass. Both
-  end the reload when the magazine is full.
-- MWB's annotations run the loop, in `WPNReload` and in `WPNReloadCropped`:
+- `WPNReload` plays the start of the reload and the first loop. `WPNReloadCropped` plays every loop after that. Both of them end
+  the reload when the magazine is full.
+- These annotations control the loop, in both `WPNReload` and `WPNReloadCropped`:
 
   | Annotation | What it does |
   |---|---|
-  | `MWB_Reload.InsertShell` | Loads one shell. A clip can have more than one (a first shell through the ejection port, a pass that loads two or four). Works in any weapon's reload, looped or not. |
-  | `MWB_Reload.CallLoop` | Starts the next pass (`WPNReloadCropped`) here, if the magazine still needs more than the rest of this clip loads. Put it after the pass's last `InsertShell`, where the next pass should blend in. Only with `loopedReload` on; ignored otherwise. |
-  | `MWB_Reload.RemoveShell` | Takes one round out of the magazine and puts it back in your ammo (the opposite of `InsertShell`); with an empty magazine it does nothing. For example, a round pulled from the chamber before the reload. Works in any clip, looped or not; a later `InsertShell` can load it back. |
+  | `MWB_Reload.InsertShell` | Loads one shell. An animation can have more than one (a first shell through the ejection port, or a loop that loads two or four). Works in any weapon's reload, looped or not. |
+  | `MWB_Reload.CallLoop` | Starts the next loop (`WPNReloadCropped`) here, if the magazine still needs more than the rest of this animation loads. Put it after the last `InsertShell`, where the next loop should blend in. It is ignored if `loopedReload` is off. |
+  | `MWB_Reload.RemoveShell` | Takes one round out of the magazine and sends it back to the reserve, the opposite of `InsertShell`. It does nothing when the magazine is empty. Use it for a round pulled from the chamber before the reload, for example. Works in any animation, looped or not, and a later `InsertShell` can load the round back. |
 
-- **No `reloadComplete` in these clips:** `reloadComplete` is the game's, and fills the whole magazine at once.
-- A pass with several `InsertShell` that needs fewer shells skips ahead: once the magazine is full, the clip jumps
-  to its last `InsertShell` and plays its ending from there. For example, a pass that loads four shells when only
-  two are missing plays the first two, then the last one's moment and the ending. Make the clip look the same at
-  every `InsertShell` (the hand at the loading port) so the jump doesn't show.
-- NPCs follow the same annotations: `InsertShell` loads one shell and `CallLoop` starts the next pass, as for the
-  player.
-- **Without the loop:** `InsertShell` also works in a weapon without `loopedReload` (or with it excluded), in its
-  `WPNReload`. A revolver whose reload has six `InsertShell`, one per chamber, loads only the missing rounds and
-  skips ahead to the last one, the same way. The clip has no `reloadComplete`; a clip with fewer `InsertShell` than
-  missing rounds leaves the magazine short.
-- Pressing fire or reload during the loop stops it at the end of the current pass. Aiming can only cut the last pass
-  short.
+- **Don't use `reloadComplete` in these animations**, because it's the vanilla annotation that fills the whole magazine at once.
+- One loop can have several `InsertShell`. If the magazine gets full in the middle of it, the animation jumps to its last
+  `InsertShell` and plays the ending from there. For example, a loop that inserts four shells when only two are missing plays the
+  first two, then the moment of the last one and the ending. Make the animation look the same at every `InsertShell` (with the
+  hand at the loading port) so your players don't notice the jump.
+- NPCs follow the same annotations as the player.
+- **Without the loop:** `InsertShell` also works in the `WPNReload` of weapons that don't have `loopedReload` (or have it
+  excluded). For example, a revolver with six `InsertShell`, one per chamber, only loads the missing rounds and jumps to the last
+  one in the same way. This animation can't have `reloadComplete` either. If it has fewer `InsertShell` than there are missing
+  rounds, the magazine will not be filled completely.
+- Pressing fire or reload stops the reload at the end of the current loop. Aiming can only interrupt the last loop.
 
 **The weapon needs**
 
 - `WPNReloadCropped.hkx` next to `WPNReload.hkx`, in the first person animation folder and in the third person one.
 - With a [tactical reload](#tactical-reload): `WPNReloadReserveCropped.hkx` too.
 
-> **Updating from MWB 2.3 or older:** the loop used to load one shell on each `reloadComplete`. Rename every
-> `reloadComplete` of the looped clips to `MWB_Reload.InsertShell`, and add `MWB_Reload.CallLoop` right after the
-> last one of each clip (the same time is fine). Without that, the weapon fills its magazine in one pass, with no loop.
+> **Updating from MWB 2.3 or older:** `reloadComplete` used to load one shell at a time. Rename every `reloadComplete` in your
+> looped animations to `MWB_Reload.InsertShell`, then add `MWB_Reload.CallLoop` right after the last one in each animation (the
+> same time is fine). If you don't, the weapon fills its magazine at once and never loops.
 
-> The installer's optional *Lever Action fix* adds the loop to Far Harbor's lever action rifle. Its `DLCCoast.json`
-> is a working example.
+> **OBS**: The installer has an optional *Lever Action fix*, which adds the loop to the Lever Action Rifle from Far Harbor. Its
+> `DLCCoast.json` is a working example that you can look at.
 
 ---
 
 ## Sprint transitions
 
-*First person.* The weapon plays a start clip before the sprint loop and a stop clip after it:
+*First person.* MWB lets you create custom animations for starting and stopping a sprint:
 
 ```
 idle or run -> WPNSprintStart -> WPNSprint -> WPNSprintStop -> idle or run
@@ -300,44 +308,46 @@ idle or run -> WPNSprintStart -> WPNSprint -> WPNSprintStop -> idle or run
 |---|---|---|
 | `start` | `true` | Play `WPNSprintStart`. |
 | `stop` | `true` | Play `WPNSprintStop`. |
-| `equip` | **`false`** | Drawing the weapon while sprinting plays `WPNEquipSprinting` (or `WPNEquipFastSprinting`) instead of `WPNEquip` (`WPNEquipFast`), then goes straight into `WPNSprint`. If the sprint stops midway, the clip is cut and `WPNSprintStop` plays (when `stop` is on), or the weapon goes back to the idle or run. |
+| `equip` | **`false`** | Drawing the weapon while sprinting plays `WPNEquipSprinting` (or `WPNEquipFastSprinting`) instead of `WPNEquip` (`WPNEquipFast`), then goes straight into `WPNSprint`. If the sprint stops midway, the animation is cut and `WPNSprintStop` plays (when `stop` is on), or the weapon goes back to the idle or run. |
 
-**How the clips work**
+**How the animations work**
 
-- No annotations needed. Each clip blends in over 0.1 s and into the next one over its last 0.1 s.
-- No footstep sounds needed either: MWB plays the sprint's footsteps under `WPNSprintStart`, and the walking footsteps
-  under `WPNSprintStop` when the player keeps walking.
+- You don't need any annotations. Each animation blends in over 0.1 s, and blends into the next one over its last 0.1 s.
+- You don't need footstep sounds either. MWB plays the sprinting footsteps during `WPNSprintStart`, and the walking ones during
+  `WPNSprintStop` if the player keeps walking.
 - `WPNSprintStart` should end in the pose `WPNSprint` starts in. It can ramp the sprint field of view up (the Z
   translation of the `Camera Control` bone).
 - `WPNSprintStop` should start in the sprint pose and end in the idle pose, with the field of view back to normal.
   Firing, aiming and reloading cut it short.
-- `WPNEquipSprinting` / `WPNEquipFastSprinting` work like `WPNEquip`: the weapon is ready 0.5 s before the clip ends.
-- **Jumping while sprinting** plays them too: the jump plays `WPNSprintStop` into the idle pose while in the air, and
-  the landing plays `WPNSprintStart` back into `WPNSprint` (each only when it is on).
+- `WPNEquipSprinting` / `WPNEquipFastSprinting` work like `WPNEquip`: the weapon is ready 0.5 s before the animation ends.
+- **Jumping while sprinting** also uses them. `WPNSprintStop` plays while the player is in the air and `WPNSprintStart` plays when
+  landing, each one only if it is enabled.
 
 **The weapon needs**
 
-- `WPNSprintStart.hkx` and/or `WPNSprintStop.hkx` next to `WPNSprint.hkx` (and the equip clips, with `equip`).
+- `WPNSprintStart.hkx` and/or `WPNSprintStop.hkx` next to `WPNSprint.hkx` (and the equip animations, with `equip`).
 
 ---
 
 ## Tactical sprint and slide
 
-*Tactical sprint: first and third person. Slide: first person.* Two player options (off by default, Dear Modding UI page
-*Movement*, sections *Tactical Sprint* and *Slide*), as in Call of Duty: pressing sprint again while sprinting turns
-on a faster **tactical sprint** (pressing it once more goes back to the normal sprint), and crouching while sprinting
-**slides**. Both work with every weapon, without any clip. A jump keeps the tactical sprint on. In third person the
-tactical sprint plays the normal sprint faster. In first person your weapon can add its own clips:
+*Tactical sprint: first and third person. Slide: first person.* MWB has a tactical sprint and a slide, just like in Call of Duty.
+Pressing the sprint key again while sprinting starts the faster **tactical sprint**, and pressing it once more goes back to the
+normal one. Crouching while sprinting makes the player **slide**.
+
+Both are player options, OFF by default (page *Movement* of the Dear Modding UI menu, sections *Tactical Sprint* and *Slide*), and
+they work with every weapon without any extra animation. The tactical sprint isn't interrupted by jumping. In third person it plays
+the normal sprint faster, and in first person you can create animations for it:
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle",
   "sprintTransitions": { "tacticalStart": true, "tactical": true, "tacticalStop": true },
-  "slide": true }
+  "slide": { "start": true, "loop": true, "end": true } }
 ```
 
 ```
 sprint -> WPNSprintTacticalStart -> WPNSprintTactical -> WPNSprintTacticalStop -> idle or run
-sprint -> WPNSlide -> idle
+sprint -> WPNSlide -> WPNSlideLoop -> WPNSlideEnd -> idle
 ```
 
 | Key | Default | Description |
@@ -345,101 +355,108 @@ sprint -> WPNSlide -> idle
 | `tacticalStart` (in `sprintTransitions`) | `false` | Play `WPNSprintTacticalStart` when the tactical sprint begins, and again when the sprint comes back during it (after firing with *Fire while sprinting*, for instance). |
 | `tactical` (in `sprintTransitions`) | `false` | Play `WPNSprintTactical` as the tactical sprint's loop. Without it the tactical sprint loops `WPNSprint`, played faster. |
 | `tacticalStop` (in `sprintTransitions`) | `false` | Play `WPNSprintTacticalStop` when the tactical sprint stops. Without it, `WPNSprintStop` (if `stop` is on). |
-| `slide` | `false` | Play `WPNSlide` during the slide. Without it, the slide begins with the weapon's sprint stop clip (`WPNSprintTacticalStop` or `WPNSprintStop`), if it has one. |
+| `slide` | `false` | The slide animations. `true` plays only `WPNSlide`, or use an object with the keys below. |
+| `start` (in `slide`) | `true` | Play `WPNSlide` when the slide begins. Without `start` and `loop`, the slide begins with the weapon's sprint stop animation (`WPNSprintTacticalStop` or `WPNSprintStop`), if it has one. |
+| `loop` (in `slide`) | `false` | Play `WPNSlideLoop` until the slide ends, after `WPNSlide` or from the beginning if `start` is off. |
+| `end` (in `slide`) | `false` | Play `WPNSlideEnd` when the slide ends. |
 
-**How the clips work**
+**How the animations work**
 
-- No annotations needed. Each clip blends in over 0.1 s and into the next one over its last 0.1 s. `WPNSprintTactical`
-  loops; the others play once. The three tactical clips play at the sprint's speed. As with the sprint transitions,
-  MWB plays the footsteps: the tactical sprint's under `WPNSprintTacticalStart`, the walking ones under
+- You don't need any annotations. Each animation blends in over 0.1 s, and blends into the next one over its last 0.1 s.
+- `WPNSprintTactical` and `WPNSlideLoop` loop and the others play once. The three tactical animations play at the sprint's speed.
+- MWB also plays the footsteps here: the tactical sprint's during `WPNSprintTacticalStart` and the walking ones during
   `WPNSprintTacticalStop`.
-- `WPNSprintTacticalStart` should start in the sprint pose (it also begins straight from idle or run when the sprint
-  comes back as a tactical one) and end in the pose `WPNSprintTactical` starts in; `WPNSprintTacticalStop` should end
-  in the idle pose, with the field of view back to normal, like `WPNSprintStop`.
+- `WPNSprintTacticalStart` should start in the sprint pose and end in the pose that `WPNSprintTactical` starts in. It can also
+  play straight from the idle or run when the sprint comes back as a tactical one.
+- `WPNSprintTacticalStop` should end in the idle pose with the field of view back to normal, like `WPNSprintStop`.
 - Jumping during the tactical sprint plays `WPNSprintTacticalStop` (or `WPNSprintStop`) while in the air and, on
   landing, `WPNSprintTacticalStart` (or straight into `WPNSprintTactical`), as with the
   [sprint transitions](#sprint-transitions).
-- `WPNSlide` starts in the sprint pose and ends in the idle pose. It plays once, to its end, however long the
-  slide lasts (0.75 s by default, a player setting, 0.1 to 2 s): about 1 s is fine, and a longer slide goes on in the
-  idle pose. Standing up, firing, aiming and reloading (allowed after the first 0.05 s) cut it short.
+- `WPNSlide` starts in the sprint pose. It ends in the pose that `WPNSlideLoop` or `WPNSlideEnd` starts in, or in the idle pose if you use neither.
+  It always plays until its end when the slide isn't interrupted. If the slide ends first, the loop is skipped.
+- `WPNSlideLoop` loops until the slide ends, which can take a while when sliding downhill. The slide lasts 0.75 s by default and your
+  players can set it from 0.1 to 2 s, so keep `WPNSlide` short if you want the loop to be seen.
+- `WPNSlideEnd` plays once and ends in the idle pose. It can start at any point of the loop, so avoid big movements in the loop.
+  Without `WPNSlideLoop` it plays right after `WPNSlide`.
+- Standing up during the slide goes straight to `WPNSlideEnd`, or to the idle if you don't have it. Firing, aiming and reloading
+  interrupt all three animations, and they are allowed after the first 0.05 s. The loop comes back after a shot if the player is still sliding.
 
 **The weapon needs**
 
-- `WPNSprintTacticalStart.hkx`, `WPNSprintTactical.hkx`, `WPNSprintTacticalStop.hkx` and/or `WPNSlide.hkx`, next to
+- `WPNSprintTacticalStart.hkx`, `WPNSprintTactical.hkx`, `WPNSprintTacticalStop.hkx`, `WPNSlide.hkx`,
+  `WPNSlideLoop.hkx` and/or `WPNSlideEnd.hkx`, next to
   `WPNSprint.hkx`, for the keys you turn on.
 
 ---
 
 ## Sighted reload
 
-*First person.* The player can aim during the reload. Aiming blends the reload into a sighted version of the same
-clip, at the same point, and letting go blends back. The view zooms in as when aiming, and a looped reload keeps
-looping. While aiming, firing waits for the reload to end, and the reload ends in the aimed pose.
+*First person.* MWB lets your players aim while reloading, just like COD and similar games do. It works like `WPNBoltChargeReady`
+and `WPNBoltChargeSighted`: one animation blends into the other, at the same point, whenever the player starts or stops aiming. The
+view zooms in as usual and a looped reload keeps looping. Firing has to wait for the reload to end, and a reload that ends while
+aiming ends in the aimed pose.
 
-No options: turn it on with `true`.
+It has no options, so just enable it with `true`.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "sightedReload": true }
 ```
 
-**The weapon needs** these clips, next to `WPNReload.hkx`:
+**The weapon needs** these animations, next to `WPNReload.hkx`:
 
-| Clip | Sighted version of | Needed |
+| Animation | Sighted version of | Needed |
 |---|---|---|
 | `WPNReloadSighted.hkx` | `WPNReload` | Always |
 | `WPNReloadSightedCropped.hkx` | `WPNReloadCropped` | With a looped reload |
 | `WPNReloadReserveSighted.hkx` | `WPNReloadReserve` | With a tactical reload |
 | `WPNReloadReserveSightedCropped.hkx` | `WPNReloadReserveCropped` | With both |
 
-- Each sighted clip must be **as long as** the clip it mirrors and have the **same annotations at the same times**
+- Each sighted animation must be **as long as** the animation it mirrors and have the **same annotations at the same times**
   (`reloadComplete`, sounds...).
-- A reload that ends in the sights cuts straight to the sighted idle, with no blend, so the next shot plays in full:
-  end each sighted clip on the pose of `WPNIdleSighted`.
-- If a matching sighted clip is missing, aiming during that reload shows a broken pose.
+- End each sighted animation in the pose of `WPNIdleSighted`. A reload that ends while aiming cuts straight to the sighted idle,
+  without any blending, so the next shot can play in full.
+- If a matching sighted animation is missing, aiming during that reload shows a broken pose.
 
 ---
 
 ## Aim in and aim out
 
-*First person.* Going into the sights and out of them plays two clips of the weapon, instead of the vanilla
-crossfade between the hip pose and the sighted pose:
+*First person.* MWB lets you create two animations for your ADS (aim down sights) transitions, `WPNAimDownSightIn` and
+`WPNAimDownSightOut`. They replace the vanilla blend between the hip pose and the sighted pose:
 
 ```
 idle or walk -> WPNAimDownSightIn -> sighted idle ... -> WPNAimDownSightOut -> idle or walk
 ```
 
-No options: turn it on with `true`.
+It has no options, so just enable it with `true`.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "aimDownSight": true }
 ```
 
-**How the clips work**
+**How the animations work**
 
-- **Make both clips.** With `aimDownSight` on, both clips play: aiming in plays `WPNAimDownSightIn` and aiming out
-  plays `WPNAimDownSightOut`. If one of them is missing from the weapon's animation folder, that move snaps to a quick
-  broken pose. Give the weapon both, or leave the key off.
-- **They always last the weapon's aim transition.** Each clip is sped up or slowed down to last exactly the sighted
-  transition time of the weapon in the player's hands (`fSightedTransitionSeconds`, with its mods), the same time the
-  view takes to zoom in. A 15-frame clip (0.5 s) on a weapon with a 0.25 s transition plays at twice its speed, so it
-  is never cut short. Animate at whatever length is comfortable: the timing comes from the weapon.
-- `WPNAimDownSightIn` should start in the hip idle pose and end in the sighted idle pose; `WPNAimDownSightOut` the
-  other way around. No annotations needed. Each clip blends in over 0.1 s and into the next pose over 0.1 s at its
-  end.
-- Firing during `WPNAimDownSightIn` fires from the sights, as during the vanilla transition. Aiming again, reloading,
-  throwing a grenade or bashing during `WPNAimDownSightOut` cut it short.
-- Aiming in or out during automatic fire, a bolt charge or a charge-up keeps the vanilla crossfade. Aiming during a
-  [sighted reload](#sighted-reload) switches the reload clip, as before.
+- **Create both animations.** `aimDownSight` always uses the two of them, so if one is missing from the weapon's animation folder,
+  that transition snaps to a broken pose.
+- **Their playback speed matches the weapon.** Each animation is sped up or slowed down to last exactly as long as the weapon's
+  sighted transition (`fSightedTransitionSeconds`, including its mods), which is also the time that the view takes to zoom in. For
+  example, a 15-frame animation (0.5 s) plays twice as fast on a weapon with a 0.25 s transition. This means that you can create
+  the animations with whatever duration you feel like.
+- `WPNAimDownSightIn` should start in the hip idle pose and end in the sighted idle pose. `WPNAimDownSightOut` does the opposite.
+- You don't need any annotations. Each animation blends in over 0.1 s, and blends into the next pose over 0.1 s at its end.
+- Firing during `WPNAimDownSightIn` already fires from the sights, like in the vanilla transition. `WPNAimDownSightOut` is
+  interrupted by aiming again, reloading, throwing a grenade or bashing.
+- The vanilla blend is still used when aiming in or out during automatic fire, a bolt charge or a charge-up. Aiming during a
+  [sighted reload](#sighted-reload) switches the reload animation as usual.
 
-**The weapon needs** `WPNAimDownSightIn.hkx` and `WPNAimDownSightOut.hkx`, next to its other first person clips.
+**The weapon needs** `WPNAimDownSightIn.hkx` and `WPNAimDownSightOut.hkx`, next to its other first person animations.
 
 ---
 
 ## Last shot
 
-*First person; third person optional. Single shot.* The shot that fires the last round in the magazine plays a clip
-of its own instead of the weapon's usual fire clip: `WPNFireLastReady` from the hip, `WPNFireLastSighted` from the
-sights; in third person, `WPNFireLastReadySlave`.
+*First person. Third person is optional. Single shot only.* MWB lets you create a different firing animation for the last round in
+the magazine: `WPNFireLastReady` from the hip, `WPNFireLastSighted` from the sights and `WPNFireLastReadySlave` in third person.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyPistol", "fireLast": true },
@@ -450,33 +467,32 @@ sights; in third person, `WPNFireLastReadySlave`.
 |---|---|---|
 | `ready` | `true` | Play `WPNFireLastReady` for the last shot from the hip. Off: the usual `WPNFireSingleReady`. |
 | `sighted` | `true` | Play `WPNFireLastSighted` for the last shot from the sights. Off: the usual `WPNFireSingleSighted`. |
-| `firstPerson` | `true` | Play the first person clips (`ready`, `sighted`). |
+| `firstPerson` | `true` | Play the first person animations (`ready`, `sighted`). |
 | `thirdPerson` | `false` | Play `WPNFireLastReadySlave` for the last shot in third person, from the hip and from the sights. |
 
-**How the clips work**
+**How the animations work**
 
-- Each clip takes the place of the usual fire clip and works the same way: give it the same annotations as your
-  `WPNFireSingleReady` / `WPNFireSingleSighted` (sounds and the rest). The end works as in the usual clip: firing again
-  is possible from 0.5 s before its end, and it hands over to the idle 0.33 s (from the sights, 0.4 s) before its end.
-- A good place for the slide or bolt locking back on an empty magazine. The [slide lock](#slide-lock) locks during the
-  clip; with `disableInFireLast`, it waits for the clip to end.
+- Each animation replaces the usual firing one and works the same way, so give it the same annotations as your
+  `WPNFireSingleReady` / `WPNFireSingleSighted` (sounds and everything else). The player can fire again from 0.5 s before its end,
+  and it blends into the idle 0.33 s before its end (0.4 s from the sights).
+- This is a good place to show the slide or bolt locking back. The [slide lock](#slide-lock) kicks in during the animation, or
+  after it if you use `disableInFireLast`.
 - **Third person:** the weapon's own fire animation is `WPNFireSingleReadySlave`, the same from the hip and from the
-  sights (the body's fire clips are shared by every weapon of the grip). `WPNFireLastReadySlave` takes its place on the
+  sights (the body's firing animations are shared by every weapon of the grip). `WPNFireLastReadySlave` takes its place on the
   last shot: make it like your `WPNFireSingleReadySlave`.
-- Automatic fire keeps its usual clips, also for the last round.
-- **Turn on only the clips the weapon has.** A clip that is on but missing from the weapon's animation folder shows a
+- Automatic fire keeps its usual animations, also for the last round.
+- **Turn on only the animations the weapon has.** An animation that is on but missing from the weapon's animation folder shows a
   broken pose on the last shot.
 
-**The weapon needs** `WPNFireLastReady.hkx` and/or `WPNFireLastSighted.hkx`, next to `WPNFireSingleReady.hkx`; with
-`thirdPerson`, `WPNFireLastReadySlave.hkx` next to each `WPNFireSingleReadySlave.hkx` of the weapon (the `Player`
+**The weapon needs** `WPNFireLastReady.hkx` and/or `WPNFireLastSighted.hkx`, next to `WPNFireSingleReady.hkx`. With `thirdPerson`, it also needs `WPNFireLastReadySlave.hkx` next to each `WPNFireSingleReadySlave.hkx` of the weapon (the `Player`
 folder too, if it has one).
 
 ---
 
 ## Tactical reload
 
-*First person; third person optional.* When the weapon reloads with rounds still in the magazine, it plays
-`WPNReloadReserve` instead of `WPNReload`.
+*First person. Third person is optional.* The weapon plays `WPNReloadReserve` instead of `WPNReload` when there are still rounds in
+the magazine.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "tacticalReload": true },
@@ -488,30 +504,29 @@ folder too, if it has one).
 | `firstPerson` | `true` | Use it in first person. |
 | `thirdPerson` | `false` | Use it in third person. Turn it on only if the weapon has a third person `WPNReloadReserve` too. |
 
-Unlike the other features, **every** keyword entry that matches a weapon counts: first or third person is on if any of
-them turns it on. An entry naming the weapon itself still wins over all of them.
+**OBS**: Unlike the other features, **every** keyword entry that matches a weapon counts here. If any of them enables first or third
+person, it is enabled. An entry naming the weapon itself still wins over all of them.
 
-**Weapons made for the Tactical Reload mod work as they are.** The `TacticalReload.json` installed with Modern Weapon
-Behavior turns the tactical reload on for its keywords (`AnimsReloadReserve` in first person, `AnimsReloadReserve3rd`
-in third person). The tactical reload itself is Modern Weapon Behavior's. Tactical Reload's extra animations (jammed
-reload, fire mode switch, dry fire, last round, empty equip) don't play; those actions play the normal
-animations.
+**Weapons made for the Tactical Reload mod work without any changes.** MWB has its own implementation of the tactical reload and
+ships with a `TacticalReload.json` that enables it for that mod's keywords (`AnimsReloadReserve` in first person and
+`AnimsReloadReserve3rd` in third person). The extra animations from Tactical Reload (jammed reload, fire mode switch, dry fire, last
+round and empty equip) don't play. Those actions use the weapon's normal animations.
 
 **The weapon needs**
 
 - `WPNReloadReserve.hkx` next to `WPNReload.hkx` (also in the third person folder, with `thirdPerson`).
-- With a looped reload: `WPNReloadReserveCropped.hkx`. With a sighted reload: the Reserve sighted clips (see
+- With a looped reload: `WPNReloadReserveCropped.hkx`. With a sighted reload: the Reserve sighted animations (see
   [Sighted reload](#sighted-reload)).
 
-> Not tested yet on big guns and shoulder mounted weapons.
+> **OBS**: This has not been tested yet with big guns and shoulder-mounted weapons.
 
 ---
 
 ## Inspect, ammo check and special attack
 
-*First person.* Three clips your mod plays when it wants to: from a hotkey, a holotape, a menu button, a quest
-script... Modern Weapon Behavior adds the `MWB` Papyrus script for them (`Scripts\MWB.pex`). To compile your own
-scripts against it, add `Scripts\Source\User\MWB.psc` to your compiler's import path.
+*First person.* MWB adds 3 new animations for you to play with: `WPNInspect`, `WPNAmmoCheck` and `WPNSpecialAttack`. Your mod can
+call them from anywhere (a hotkey, a holotape, a menu button, a quest script...) with the `MWB` Papyrus script, `Scripts\MWB.pex`. To
+compile your own scripts with it, add `Scripts\Source\User\MWB.psc` to your compiler's import path.
 
 | Function | Plays | JSON key |
 |---|---|---|
@@ -519,11 +534,11 @@ scripts against it, add `Scripts\Source\User\MWB.psc` to your compiler's import 
 | `MWB.AmmoCheck()` | `WPNAmmoCheck` | `ammoCheck` |
 | `MWB.SpecialAttack()` | `WPNSpecialAttack` | `specialAttack` |
 
-Each function only works for weapons whose entry turns its key on. It returns `True` if the clip started, and `False`
-if it can't start right now or the weapon in hand has no entry for it.
+Each function only works with weapons that have its key enabled. It returns `True` if the animation started, or `False` if it can't
+start right now or if the equipped weapon doesn't have an entry for it.
 
-**First person only.** In third person every one of them is refused and returns `False`; the camera doesn't change.
-Plan your script for it (for example, check `False` and do nothing, or tell the player).
+**First person only.** In third person all of them are refused and return `False`, and the camera doesn't change. Your script must be
+ready for that, by doing nothing or by telling the player, for example.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "inspect": true, "specialAttack": true }
@@ -539,46 +554,45 @@ EndIf
 
 | Option | For | Default | Description |
 |---|---|---|---|
-| `empty` | both | `false` | With an empty magazine, play `WPNInspectEmpty` / `WPNAmmoCheckEmpty` instead: the slide locked back, the bolt open, an empty magazine... With a round in the magazine, the normal clip plays. |
+| `empty` | both | `false` | With an empty magazine, play `WPNInspectEmpty` / `WPNAmmoCheckEmpty` instead: the slide locked back, the bolt open, an empty magazine... With a round in the magazine, the normal animation plays. |
 | `bone` | `ammoCheck` | `"WeaponMagazine"` | Where the [ammo check display](#ammo-check-display) points: a bone of the first person skeleton or any node of the weapon's model. |
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "inspect": { "empty": true }, "ammoCheck": { "empty": true, "bone": "WeaponBolt" } }
 ```
 
-**Hotkeys:** players can bind keys to *Inspect weapon* and *Check ammo* in Dear Modding UI's hotkey manager. They
-work with every weapon that has `inspect` / `ammoCheck` in its entry, so your mod doesn't need hotkeys of its own for
-them. The special attack has no hotkey: calling it is up to your mod.
+**Hotkeys:** your players can set the keys for *Inspect weapon* and *Check ammo* in the hotkey manager of Dear Modding UI. They work
+with every weapon that has `inspect` / `ammoCheck` in its entry, so you don't need to create your own. The special attack doesn't have
+a hotkey, so you must implement its activation in your mod.
 
 **Inspect and ammo check**
 
 - Start only from the hip idle: weapon out, not aiming, nothing else going on.
 - Anything the player does (fire, reload, aim, melee, sprint) cuts them short.
-- Footsteps keep playing while walking, and the weapon blends back to the idle when the clip ends.
+- Footsteps keep playing while walking, and the weapon blends back to the idle when the animation ends.
 
-**Melee weapons** can have the inspect too: the same `inspect` key, the same hotkey and `MWB.Inspect()`, playing the
-weapon's `WPNInspect.hkx` from the melee idle. Attacking, blocking, jumping and sprinting cut it short. Melee weapons
-have no `empty` inspect, no ammo check and no special attack.
+**Melee weapons** can also be inspected, with the same `inspect` key, hotkey and `MWB.Inspect()`. Their `WPNInspect.hkx` plays from the
+melee idle and is interrupted by attacking, blocking, jumping and sprinting. They don't support the `empty` inspect, the ammo check or
+the special attack.
 
-**Special attack** plays like an attack:
+**Special attack** works like any other attack:
 
-- It can't start while firing, reloading or in melee, until the playing clip allows a new action (its `initiateStart`
+- It can't start while firing, reloading or in melee, until the playing animation allows a new action (its `initiateStart`
   annotation). It can start from a sprint, like melee.
-- Fire, reload and aim can only cut it short after an `initiateStart` annotation in the clip; without one, it plays to
-  the end. An `AttackEnd` annotation ends it early.
+- Fire, reload and aim can only cut it short after an `initiateStart` annotation in the animation. Without one, it plays to the end. An `AttackEnd` annotation ends it early.
 - `weaponFire` fires the weapon. `weaponSwing` followed by `hitFrame` strikes, as in `WPNMelee`.
 - **Tip:** a `weaponFire` placed after `weaponSwing`/`hitFrame` does nothing, unless an `attackState.Enter` annotation
   comes between them. Or simply put `weaponFire` first.
 - To fire a different ammo during the attack, use [`MWB_WeaponFireAmmo`](#fire-another-ammo-mwb_weaponfireammo)
   rather than the Papyrus `Weapon.Fire()`.
 
-**The weapon needs** the clips for the keys it turns on: `WPNInspect.hkx`, `WPNAmmoCheck.hkx`, `WPNSpecialAttack.hkx`,
+**The weapon needs** the animations for the keys it turns on: `WPNInspect.hkx`, `WPNAmmoCheck.hkx`, `WPNSpecialAttack.hkx`,
 plus `WPNInspectEmpty.hkx` / `WPNAmmoCheckEmpty.hkx` with `"empty": true`.
 
 ### Ammo check display
 
-While `WPNAmmoCheck` (or `WPNAmmoCheckEmpty`) plays, the HUD shows how full the magazine is, next to a magazine icon,
-pointing at the weapon's magazine and following it as the animation moves it:
+While `WPNAmmoCheck` (or `WPNAmmoCheckEmpty`) plays, the HUD shows a magazine icon and how full the magazine is. This little widget
+points at the weapon's magazine and follows it during the animation:
 
 | Magazine | Shows |
 |---|---|
@@ -598,18 +612,18 @@ pointing at the weapon's magazine and following it as the animation moves it:
   the screen, it points at the HUD's ammo counter instead.
 - Players can turn on *Ammo check on every gun* (Dear Modding UI, page *Interface*): the *Check ammo* hotkey then also works
   with weapons without `ammoCheck`, showing only the display, without an animation, for a moment.
-- By default it shows for the whole clip. To choose the moments, put an `MWB_AmmoCheckShow` annotation where it should
+- By default it shows for the whole animation. To choose the moments, put an `MWB_AmmoCheckShow` annotation where it should
   appear (for example, when the magazine comes into view) and an `MWB_AmmoCheckHide` where it should fade out. Without
-  `MWB_AmmoCheckShow`, it shows from the start of the clip.
+  `MWB_AmmoCheckShow`, it shows from the start of the animation.
 - The HUD's ammo counter lights up along with it.
 
 ---
 
 ## Slide lock
 
-*First and third person, player only.* While the magazine is empty, bones of the weapon move and turn by the amounts
-you give: the slide or bolt held back, as a real gun locks open on its last round. They go back as soon as a round is
-loaded. No new clips needed.
+*First and third person, player only.* MWB has a slide lock that kicks in whenever the magazine reaches 0. It moves and rotates the
+bones that you choose, so the slide or bolt stays back like in a real gun, and releases them as soon as a round is loaded. You don't
+need any new animation for it.
 
 ```json
 {
@@ -629,13 +643,13 @@ loaded. No new clips needed.
 }
 ```
 
-`"slideLock": true` is not enough: it needs at least one bone.
+**OBS**: `"slideLock": true` is not enough, since it needs at least one bone.
 
 | Option | Default | Description |
 |---|---|---|
 | `bones` | (required) | The bones to move. See below. |
 | `disableInEmptyReloads` | `false` | `true`: the bones go back while a reload that started empty plays, and the `hideBones`/`showBones` nodes return to normal, so the reload shows the weapon exactly as you animated it (a magazine you hide while locked shows again for the reload). `false`: they stay as locked until the reload loads a round. |
-| `disableInFireLast` | `false` | `true`: the slide locks (bones, lock sound and hidden nodes) only after the last shot clip (`WPNFireLastReady`, `WPNFireLastSighted`, `WPNFireLastReadySlave`) ends, for a last shot animation that already locks the slide. `false`: it locks as the last round is fired, while the clip plays. |
+| `disableInFireLast` | `false` | `true`: the slide locks (bones, lock sound and hidden nodes) only after the last shot animation (`WPNFireLastReady`, `WPNFireLastSighted`, `WPNFireLastReadySlave`) ends, for a last shot animation that already locks the slide. `false`: it locks as the last round is fired, while the animation plays. |
 | `blendIn` | `0` | Seconds to move the bones into place (0: at once). |
 | `blendOut` | `0` | Seconds to move them back. |
 | `lockSound` | none | Sound (SNDR) played when the slide locks: the last round is fired. The editor ID, a FormID with `0x` in the entry's `plugin`, or `"Plugin.esp|0x000801"` for a sound in another plugin. Not found: the slide lock of the entry is skipped, with a warning in the log. |
@@ -653,11 +667,10 @@ Each bone:
 
 **Tips**
 
-- The values are added on top of the animation. The last shot's fire animation already moves the slide back, so for a
-  moment it moves back twice as far. A short `blendIn`, about as long as the slide's recoil, hides that.
-- With [last shot](#last-shot) clips (`fireLast`), the slide locks while the clip plays. If the clip already animates
-  the slide locked back, use `disableInFireLast`: the slide lock takes over at the clip's end (`blendIn` smooths the
-  hand-over).
+- The values are added on top of the animation. The firing animation of the last shot already moves the slide back, so for a moment
+  the slide moves twice as far. You can hide that with a short `blendIn`, about as long as the slide's recoil.
+- With the [last shot](#last-shot) animations (`fireLast`), the slide locks while they play. If your animation already shows the slide
+  locking back, use `disableInFireLast` so the slide lock only takes over at the end of it. `blendIn` makes that change smoother.
 - To find the bone names, turn on *Detailed log* (`bVerboseLog=true` in `MWB.ini`): `MWB.log` lists the weapon's bones when it is drawn,
   and says which ones your entry found.
 
@@ -665,18 +678,18 @@ Each bone:
 
 ## Fire mode switch
 
-*First person.* The player switches the weapon between automatic and semi-automatic with a hotkey. The weapon plays
-`WPNSwitchFireMode`, and the switch happens during it. The choice stays with that weapon in the player's saves.
+*First person.* MWB lets your players switch between automatic and semi-automatic on the fly with a custom animation,
+`WPNSwitchFireMode`. The chosen mode is kept for that weapon in their saves.
 
-No options needed: `true` turns it on.
+It doesn't need any options, so just enable it with `true`.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "fireModeSwitch": true }
 ```
 
-**Option: a pose for each mode.** Bones of the weapon can hold a different position and rotation in each mode, on
-top of every animation, in first and third person: the selector lever, for example. They follow the switch as it
-happens, and every weapon shows the pose of its current mode when drawn.
+**A pose for each mode (optional).** You can keep bones of the weapon in a different position for each mode, just like the slide lock
+does. This is useful for the fire selector, for example. It works on top of every animation, in first and third person, follows the
+switch as it happens and is already there when the weapon is drawn.
 
 ```json
 {
@@ -701,16 +714,16 @@ A bone listed in only one of the two stays as animated in the other mode. The va
 
 **Hotkey:** players bind a key to *Switch fire mode* in Dear Modding UI's hotkey manager. Your mod can also call
 `MWB.SwitchFireMode()` (see [Inspect, ammo check and special attack](#inspect-ammo-check-and-special-attack) for the
-script). It returns `True` if the clip started. In third person the switch is refused (the hotkey does nothing, and
+script). It returns `True` if the animation started. In third person the switch is refused (the hotkey does nothing, and
 the function returns `False`).
 
-**How the clip works**
+**How the animation works**
 
 - Put an `MWB_SwitchFireMode` annotation where the switch should happen (for example, when the thumb flips the
-  selector). Without the annotation, the weapon switches when the clip ends.
+  selector). Without the annotation, the weapon switches when the animation ends.
 - It plays like the inspect: only from the hip idle, footsteps keep playing while walking, and it blends back to the
   idle when it ends.
-- If the player fires, aims, reloads, melees or sprints before the switch, the clip is cut short and the weapon
+- If the player fires, aims, reloads, melees or sprints before the switch, the animation is cut short and the weapon
   **doesn't** switch.
 
 **What switches**
@@ -725,11 +738,11 @@ the function returns `False`).
 
 **The weapon needs**
 
-- `WPNSwitchFireMode.hkx`, next to the weapon's other clips.
-- The fire clips of both modes: `WPNFireSingleReady` and `WPNFireSingleSighted` (and their variants) for
+- `WPNSwitchFireMode.hkx`, next to the weapon's other animations.
+- The firing animations of both modes: `WPNFireSingleReady` and `WPNFireSingleSighted` (and their variants) for
   semi-automatic, and `WPNFireAutoReadyForward`, `WPNFireAutoReadyBack` and `WPNFireAutoSighted` for automatic, with
   their `WPNAfterJiggle*` additives. A pistol usually has only the first set.
-- `Modern Weapon Behavior.esp` active (it comes with Modern Weapon Behavior).
+- `Modern Weapon Behavior.esp` active (it comes with MWB).
 
 **Not switched:** weapons that charge their shots (such as the Gauss rifle), and a weapon while the player carries
 two or more identical copies of it in a single stack.
@@ -738,8 +751,8 @@ two or more identical copies of it in a single stack.
 
 ## Shots: overpenetration, ricochet and instant hit
 
-*Player and NPCs, first and third person.* What a shot does when it lands. No animation needed. The keyword can come
-from the weapon or from an OMOD, so a barrel or a magazine can give any of them to the weapon:
+*Player and NPCs, first and third person.* These features change what a shot does when it lands, and they don't need any animation.
+The keyword can come from the weapon or from an OMOD, so you can give any of them to a barrel or a magazine:
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "MyArmorPiercingMagazine", "overpenetration": true },
@@ -753,10 +766,10 @@ from the weapon or from an OMOD, so a barrel or a magazine can give any of them 
 | `ricochet` | The shot bounces once off anything that is not an actor. The bounce does half the damage. |
 | `instantHit` | A projectile that sticks where it lands (PROJ type **Arrow**) hits at once, like a bullet, instead of flying there. The model still sticks where it lands. Other projectile types ignore it. |
 
-- They work together: a weapon can have the three.
-- They work with bullets (hitscan projectiles) and with projectiles of the **Missile** and **Arrow** types. Grenades,
-  flames and continuous beams are left out, and so are projectiles with an explosion (for overpenetration, only the
-  Missile and Arrow ones) and projectiles of spells.
+- You can use the three of them in the same weapon.
+- They work with bullets (hitscan projectiles) and with projectiles of the **Missile** and **Arrow** types.
+- They don't work with grenades, flames, continuous beams and projectiles of spells. Projectiles with an explosion are also left out,
+  but for overpenetration this only applies to the Missile and Arrow types.
 - An Arrow projectile that goes through several targets leaves its model only where the shot ends.
 - In V.A.T.S., shots don't bounce, an `instantHit` projectile flies as usual, and a Missile or Arrow doesn't go through
   its target.
@@ -765,9 +778,9 @@ from the weapon or from an OMOD, so a barrel or a magazine can give any of them 
 
 ## Quick reload
 
-*Player only, first and third person.* The emptier the magazine, the faster the reload: the usual time with a full
-magazine, 80% of it with an empty one, in between for the rest. The speed is set when the reload starts. No
-animation needed.
+*Player only, first and third person.* The emptier the magazine, the faster the reload. It takes the usual time with a full magazine,
+80% of it with an empty one and something in between for the rest. The speed is set when the reload starts, and you don't need any
+animation for it.
 
 ```json
 { "plugin": "MyWeapons.esp", "keyword": "MyLightMagazine", "quickReload": true }
@@ -775,15 +788,77 @@ animation needed.
 
 ---
 
+## Weapon inertia
+
+*First person only.* The player can enable weapon inertia in MWB's menu, which makes every weapon lag behind or move ahead when they look
+around, move, jump and land. You don't need an entry for that. This key only gives your weapon its own weight and direction:
+
+```json
+{ "plugin": "MyWeapons.esp", "weapon": "0x000801", "viewmodelInertia": { "weight": 1.8, "lead": false } }
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `weight` | `1.0` | From `0.25` to `4.0`. A heavy weapon moves more and takes longer to settle, and a light one moves less and settles quickly. |
+| `lead` | the player's choice | `true`: the weapon moves ahead of the camera and of the player's movement. `false`: it lags behind. The strength is still the player's. |
+
+- Nothing changes while the player has weapon inertia disabled.
+- An [exclusion](#exclusions) with `viewmodelInertia` keeps the weapon still.
+- **It requires MWB 3.5.** Older versions don't know this key and skip the whole file, so tell your players which version they need.
+
+---
+
+## Wall proximity
+
+*First person only.* The player can enable wall proximity in MWB's menu, which pulls every weapon back when it gets too close to walls and
+objects. MWB measures the length of your weapon on its own, from the `Weapon` bone to the node where the shots come from, so you don't need an
+entry for that. This key is only for weapons that pull back too early or too late:
+
+```json
+{ "plugin": "MyWeapons.esp", "weapon": "0x000801", "wallProximity": { "length": 45 } }
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `length` | measured | From `0` to `150` game units, from the `Weapon` bone to the muzzle. |
+
+- With `bVerboseLog=true`, the log says how long each weapon is, or `no muzzle found` if it couldn't be measured (MWB then uses 25).
+- Nothing changes while the player has wall proximity disabled.
+- An [exclusion](#exclusions) with `wallProximity` keeps the weapon in place.
+- **It requires MWB 3.5.** Older versions don't know this key and skip the whole file, so tell your players which version they need.
+
+---
+
+## Hit reaction
+
+*First person only.* The player can enable hit reactions in MWB's menu, which push every weapon away from the direction of the hits they
+take. You don't need an entry for that. This key only makes your weapon react more or less than the others:
+
+```json
+{ "plugin": "MyWeapons.esp", "weapon": "0x000801", "hitReaction": { "strength": 0.5 } }
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `strength` | `1.0` | From `0` to `4.0`. It multiplies the reaction, so a lower value suits a heavy weapon. |
+
+- Nothing changes while the player has hit reactions disabled.
+- An [exclusion](#exclusions) with `hitReaction` keeps the weapon still when the player is hit.
+- **It requires MWB 3.5.** Older versions don't know this key and skip the whole file, so tell your players which version they need.
+
+---
+
 ## Animation replacer
 
-*First and third person, in and out of Power Armor; the player only.* Plays another animation file in place of one of the weapon's clips when
-conditions pass: a reload that changes each time, an idle with variations, a fire clip for the last rounds of the
-magazine. Nothing changes in your plugin, your subgraph or your `AnimTextData`: the replacement files are loaded by
-Modern Weapon Behavior, and they can come from any folder, yours or another weapon's.
+*Player only, first and third person, including Power Armor.* With MWB you can replace the weapon's animations in real time based on a
+set of conditions. Think of it as MWB's version of Skyrim's Open Animation Replacer. You can have a different reload every time, an
+idle with variations or another firing animation for the last rounds in the magazine.
 
-`animationReplacements` is a list of rules in the weapon's entry. Each rule reads as a sentence: *replace* this clip
-*with* this file *when* these conditions pass.
+You don't have to change anything in your plugin, your subgraph or your `AnimTextData`. MWB loads the new files on its own, and they
+can come from any folder, even from another weapon's.
+
+`animationReplacements` is a list of rules in the weapon's entry. You can read each rule as a sentence: *replace* this animation *with*
+this file *when* these conditions pass.
 
 ```json
 {
@@ -810,12 +885,12 @@ Modern Weapon Behavior, and they can come from any folder, yours or another weap
 
 | Key | Default | Description |
 |---|---|---|
-| `replace` | required | The clip to replace, by the name of the animation file it plays, without folder or extension (`"WPNReload"`, `"WPNIdleReady"`). Upper and lower case don't matter. |
+| `replace` | required | The animation to replace, by the name of the animation file it plays, without folder or extension (`"WPNReload"`, `"WPNIdleReady"`). Upper and lower case don't matter. |
 | `with` | required | The animation to play instead, relative to `Meshes`. A list plays variants: each item is a path, or `{ "file": "...", "weight": 2 }` to make it come up more often (whole numbers, 1 or more). |
-| `variantOrder` | `"random"` | With a list in `with`: `"random"` picks by weight each time the clip plays; `"sequential"` plays them one after the other, in a cycle (weights are ignored). |
-| `pickAgainEachLoop` | `false` | For looping clips (idles): pick again on every loop, not only when the clip starts. |
-| `recheckWhilePlaying` | `false` | Check the conditions while the clip plays, and switch in the middle when another rule (or none: the weapon's own clip) should play. |
-| `blendSeconds` | see text | Seconds to blend from the old pose to the new one when the clip switches (0 to 5). Default `0.25` for a switch in the middle and `0` (a cut) for `pickAgainEachLoop`. |
+| `variantOrder` | `"random"` | With a list in `with`: `"random"` picks by weight each time the animation plays; `"sequential"` plays them one after the other, in a cycle (weights are ignored). |
+| `pickAgainEachLoop` | `false` | For looping animations (idles): pick again on every loop, not only when the animation starts. |
+| `recheckWhilePlaying` | `false` | Check the conditions while the animation plays, and switch in the middle when another rule (or none: the weapon's own animation) should play. |
+| `blendSeconds` | see text | Seconds to blend from the old pose to the new one when the animation switches (0 to 5). Default `0.25` for a switch in the middle and `0` (a cut) for `pickAgainEachLoop`. |
 | `when` | none | When the rule counts (below). Without it, the rule always counts. |
 
 **Paths**
@@ -839,14 +914,14 @@ Modern Weapon Behavior, and they can come from any folder, yours or another weap
 | `ammoTypes` | A list of ammo. The weapon must have one of them loaded. |
 | `fireMode` | `"automatic"` or `"semiAutomatic"`. Follows the weapon's mods. |
 | `isAiming` | `true` while aiming down the sights (also firing from them), `false` from the hip. |
-| `isSprinting`, `isTacticalSprinting`, `isSliding`, `isSneaking`, `isMoving`, `isJumping`, `isSwimming`, `isInCombat` | `true` or `false`: the player must be (or not be) in that state. `isTacticalSprinting` and `isSliding` are the tactical sprint and the slide of Modern Weapon Behavior. `isMoving` is the player pushing the movement keys or stick. |
+| `isSprinting`, `isTacticalSprinting`, `isSliding`, `isSneaking`, `isMoving`, `isJumping`, `isSwimming`, `isInCombat` | `true` or `false`: the player must be (or not be) in that state. `isTacticalSprinting` and `isSliding` are the tactical sprint and the slide of MWB. `isMoving` is the player pushing the movement keys or stick. |
 | `movementDirection` | A list of `"forward"`, `"backward"`, `"left"`, `"right"`. The player must be moving to one of them. A diagonal counts for both sides. |
 | `hasPerks` | A list of perks, each a perk or `{ "perk": "...", "minimumRank": 2 }`. The player must have **all** of them (rank 1 or the rank asked, or higher). |
 | `hasMagicEffects` | A list of magic effects. **All** of them must be active on the player (chems, food, spells, perk effects). |
 | `actorValues` | A list of `{ "actorValue": "ActionPoints", "lessThan": 30 }`, with the same comparisons. The actor value goes by editor ID (`"Health"`, `"ActionPoints"`, `"Agility"`...). The current value counts, buffs and damage included. |
 | `graphVariables` | A list of variables of the player's behavior graph, each `{ "name": "...", "type": "bool", "isTrue": true }` or `{ "name": "...", "type": "int" or "float", "greaterThan": 0.5 }` with the same comparisons. A variable the graph doesn't have fails. |
 | `matchesConditionsOf` | A list of idles (IDLE), perks (PERK) or magic effects (MGEF). The conditions you gave them in the Creation Kit must pass on the player, **all** of them. Use it for anything the keys here don't have. |
-| `chance` | A percentage, more than 0 and up to 100. The rule only counts that often, rolled when the clip starts (and on each loop with `pickAgainEachLoop`). |
+| `chance` | A percentage, more than 0 and up to 100. The rule only counts that often, rolled when the animation starts (and on each loop with `pickAgainEachLoop`). |
 | `anyOf` | A list of condition blocks, written like `when`. **At least one** of them must pass. |
 | `noneOf` | The same format. **None** of them may pass. |
 | `actorGraph` | Where the rule plays (below). Without it, everywhere. |
@@ -874,7 +949,7 @@ the editor ID of most forms, so it works in one setup and fails in another.
 }
 ```
 
-Reads: sneaking, **and** half a magazine or less **or** under Jet, **and** not in combat.
+This one means: the player is sneaking, **and** has half a magazine or less **or** is under the effect of Jet, **and** is not in combat.
 
 **`actorGraph`**
 
@@ -887,7 +962,7 @@ Reads: sneaking, **and** half a magazine or less **or** under Jet, **and** not i
 
 - `player` is the player out of Power Armor, `powerArmor` the player in it. Each takes `true` (both persons) or
   `{ "firstPerson", "thirdPerson" }`.
-- NPCs always play their own clips: replacements are for the player only.
+- NPCs always play their own animations: replacements are for the player only.
 - With `actorGraph`, only what it turns on counts: anything left out is off.
 - It filters the files of the rule by their folder: with `"player": { "firstPerson": true }`, only the files under
   `_1stPerson` play, and only for the player.
@@ -897,16 +972,16 @@ Reads: sneaking, **and** half a magazine or less **or** under Jet, **and** not i
 - The entry decides the weapons, as for every feature: rules of entries naming the weapon come first, then form lists
   with the weapon, keyword entries, form lists with a keyword, and [global rules](#global-rules) last. Inside each,
   the order of the files and of the list.
-- The first rule whose conditions pass **and** that has a file for the graph the clip plays in wins. If none does, the
-  weapon's own clip plays.
+- The first rule whose conditions pass **and** that has a file for the graph the animation plays in wins. If none does, the
+  weapon's own animation plays.
 - A `"sequential"` rule keeps one cycle for everyone who uses it. Two rules (first and third person, or an empty and a
   tactical reload) keep two cycles.
 
 <a id="global-rules"></a>**Global rules: any weapon, or none**
 
-An entry without `keyword`, `weapon` or `formList` holds global rules: they count with any weapon in hand and with
-none, so they can replace clips every weapon shares (a third person run, an idle) or the ones the player plays
-unarmed. `plugin` is optional here too: with it, the entry waits for that plugin to be loaded.
+An entry without `keyword`, `weapon` or `formList` holds global rules, which count with any weapon and even without one. Use them to
+replace the animations that every weapon shares (a third person run or an idle, for example) or the unarmed ones. `plugin` is
+optional here too. If you use it, the entry only counts when that plugin is loaded.
 
 ```json
 {
@@ -923,12 +998,12 @@ unarmed. `plugin` is optional here too: with it, the entry waits for that plugin
 
 - Only `animationReplacements` works in a global entry: an entry without a weapon, keyword or form list that turns on
   another feature is skipped, and `MWB.log` says why.
-- They are tried after every rule tied to the weapon, so a weapon's own rule for the same clip wins when it passes.
-- A global rule replaces that clip in every graph that plays it, for every weapon. Narrow it with `actorGraph` and with
+- They are tried after every rule tied to the weapon, so a weapon's own rule for the same animation wins when it passes.
+- A global rule replaces that animation in every graph that plays it, for every weapon. Narrow it with `actorGraph` and with
   `hasKeywords` / `doesNotHaveKeywords` on the weapon.
 - With no weapon in hand, the weapon conditions (`hasKeywords` on the weapon, the ammo and magazine conditions,
   `ammoTypes`, `fireMode`) never pass, and `doesNotHaveKeywords` on the weapon always passes.
-- Clips started by idles (IDLE records) are not replaced.
+- Animations started by idles (IDLE records) are not replaced.
 
 **Example: reloads that change every time, in both persons**, as Cyberpunk 2077 does:
 
@@ -954,16 +1029,16 @@ unarmed. `plugin` is optional here too: with it, the entry waits for that plugin
 
 **Good to know**
 
-- Some states blend two clips: the first person automatic fire from the hip is `WPNFireAutoReadyBack` and
+- Some states blend two animations: the first person automatic fire from the hip is `WPNFireAutoReadyBack` and
   `WPNFireAutoReadyForward`, not `WPNFireAutoReady`. Replace the ones the weapon really plays.
-- A replacement starts from its beginning, also when it switches in the middle of a clip.
-- With `recheckWhilePlaying`, the conditions are checked again while the clip plays, but `chance` is not rolled
-  again: the pick made when the clip started stays.
-- The replacement should end like the clip it replaces (same last pose, the same annotations the behavior waits for,
-  such as `reloadComplete`), or the next clip starts from a jump.
+- A replacement starts from its beginning, also when it switches in the middle of an animation.
+- With `recheckWhilePlaying`, the conditions are checked again while the animation plays, but `chance` is not rolled
+  again: the pick made when the animation started stays.
+- The replacement should end like the animation it replaces (same last pose, the same annotations the behavior waits for,
+  such as `reloadComplete`), or the next animation starts from a jump.
 - A bad rule (no `replace` or `with`, a path outside `Animations`, a form that doesn't exist, a comparison that can
-  never be true, an `actorGraph` with no file in the graphs it turns on) is skipped alone, and `MWB.log` says why. `MWB.log` also says how many rules were read and, with `bVerboseLog=true`, which file each clip played.
-- **Older versions of Modern Weapon Behavior don't know `animationReplacements` and skip the whole file.** Put your
+  never be true, an `actorGraph` with no file in the graphs it turns on) is skipped alone, and `MWB.log` says why. `MWB.log` also says how many rules were read and, with `bVerboseLog=true`, which file each animation played.
+- **Older versions of MWB don't know `animationReplacements` and skip the whole file.** Put your
   rules in a file of their own (for example `MyWeapons - Animations.json`), so a player with an older version only
   misses the replacements.
 - Rules can't be turned off by an [exclusion](#exclusions).
@@ -972,9 +1047,9 @@ unarmed. `plugin` is optional here too: with it, the entry waits for that plugin
 
 ## Bullet in the chamber
 
-*First and third person, every gun, no JSON; off by default.* A reload that starts with rounds left in the magazine fills it to its
-capacity plus one: the round left in the chamber (30 becomes 31). A reload from empty fills it to the capacity, as in
-vanilla. A full magazine without the extra round can still be reloaded to get it.
+*First and third person, every gun, no JSON, OFF by default.* When a reload starts with rounds left in the magazine, it fills the
+magazine to its capacity plus one, because there is still a round in the chamber (30 becomes 31). Reloading from empty only fills it
+to its capacity, like in vanilla. The player can then reload the full magazine again to add the extra round.
 
 It applies to the player's guns with a magazine, except:
 
@@ -987,10 +1062,9 @@ It applies to the player's guns with a magazine, except:
 
 ## 3D scopes
 
-*First person, every gun, no JSON.* A 3D scope is one the player looks through without the game's scope view, such as
-See Through Scopes'. Modern Weapon Behavior gives it what the game's scopes have: the sights sway while aiming, and the
-breath key (Alt / L3) steadies them. **Off by default:** the player turns it on with *Sway with 3D scopes*
-(`[AimWobble] b3DScopes`).
+*First person, every gun, no JSON, OFF by default.* A 3D scope is one that the player looks through without the vanilla scope view, like
+the ones from See Through Scopes. MWB gives them what the vanilla scopes have: the aim sways, and holding your breath (Alt / L3)
+steadies it. Your players can enable it with *Sway with 3D scopes* (`[AimWobble] b3DScopes`).
 
 A scope counts as 3D when its scope mod:
 
@@ -1008,12 +1082,12 @@ A scope counts as 3D when its scope mod:
 
 ## Bolt action timing
 
-*First and third person, every gun with a bolt charge (the weapon's *Bolt Action* flag), no JSON.* After each shot the
-bolt charge (`WPNBoltChargeReady`/`Sighted`) starts when the fire clip reaches its bolt point, a fixed time **before
-the end of the fire clip**. So the length of your fire clip sets when the pump or bolt starts: make each one
-**as long as the shot itself plus the time below**, holding the last frame for the extra part.
+*First and third person, every gun with a bolt charge (the weapon's *Bolt Action* flag), no JSON.* After each shot, the bolt charge
+(`WPNBoltChargeReady`/`Sighted`) starts when the firing animation reaches its bolt point, which is a fixed time **before its end**. This
+means that the length of your firing animation decides when the pump or bolt starts moving. Make each one **as long as the shot itself
+plus the time below**, holding the last frame during the extra part.
 
-| Person | Clip | Bolt point (before the clip's end) |
+| Person | Animation | Bolt point (before the animation's end) |
 |---|---|---|
 | 1st | `WPNFireSingleReady` | 0.5 s |
 | 1st | `WPNFireSingleSighted` | 0.532 s |
@@ -1022,25 +1096,24 @@ the end of the fire clip**. So the length of your fire clip sets when the pump o
 | 3rd | `WPNFireSingleSighted` | 0.369 s |
 | 3rd, Power Armor | `WPNFireSingleReady` | 0.6 s |
 
-- In third person these are the **body** fire clips, in the weapon's third person folder (the `Player` one, and the
-  Power Armor one), not `WPNFireSingleReadySlave`. The easiest way is the vanilla body clip with its last frame held
+- In third person these are the **body** firing animations, in the weapon's third person folder (the `Player` one, and the
+  Power Armor one), not `WPNFireSingleReadySlave`. The easiest way is the vanilla body animation with its last frame held
   longer. Keep its `weaponFire` annotation (frame 0 or 1).
 - Keep the bolt point close after the weapon's *Attack Delay*: the player can fire again from the Attack Delay on,
   and a shot before the bolt point skips the bolt charge (as in vanilla first person).
-- Without these clips the vanilla ones play: in third person the bolt charge starts about 0.07 s after the shot.
-- In vanilla, third person ignores the bolt point and starts the bolt charge on the shot itself; Modern Weapon
-  Behavior makes it wait, as first person does.
+- Without these animations the vanilla ones play: in third person the bolt charge starts about 0.07 s after the shot.
+- In vanilla, third person ignores the bolt point and starts the bolt charge on the shot itself. MWB makes it wait, like first person does.
 
 ---
 
 ## Arm animations
 
-*First person.* An animation that takes over **one arm only**, on top of whatever the weapon is doing. The weapon
-stays in the player's hands with its own animation, and the arm blends back to it at the end. For example, the left
-hand leaves the weapon to use a phone, then grabs the weapon again. Works with guns and melee weapons.
+*First person.* With MWB you can have custom IDLE animations applied to **only one arm**, without removing the weapon from the screen.
+The weapon keeps playing its own animation, and the arm blends back to it at the end. For example, the left hand can leave the weapon
+to use a phone and then grab it again. It works with guns and melee weapons.
 
-Not set in the JSON file, and not tied to any weapon. The animation is a plain `.hkx` from any folder (no
-AnimTextData needed), played with `PlayIdle` on an IDLE record:
+This feature doesn't use the JSON file and isn't tied to any weapon. Your animation is a normal `.hkx` from any folder (no AnimTextData
+needed), played with `PlayIdle` on an IDLE record:
 
 | IDLE field | Value |
 |---|---|
@@ -1049,11 +1122,10 @@ AnimTextData needed), played with `PlayIdle` on an IDLE record:
 | Animation File | your `.hkx`, relative to `Meshes\` (e.g. `Actors\Character\_1stPerson\Animations\MyMod\UsePhone.hkx`) |
 | Parent | none needed |
 
-**The Creation Kit doesn't list these events.** Modern Weapon Behavior adds its event names to the game's behaviors
-while the game loads them, so they work in game, but the Creation Kit only lists the events written in the behavior
-files. Create the IDLE in the Creation Kit with any event, then set its **`ENAM - Animation Event`** to one of the
-events below in FO4Edit (for example `dyn_MWB_LeftArmLocked`). If you open and save that IDLE in the Creation Kit
-again, check the event in FO4Edit afterwards: the Creation Kit may replace one it doesn't know.
+**OBS**: The Creation Kit doesn't list these events, because MWB only adds them to the behaviors while the game is running. Create the
+IDLE in the Creation Kit with any event, then change its **`ENAM - Animation Event`** to one of the events below in FO4Edit
+(`dyn_MWB_LeftArmLocked`, for example). If you save that IDLE in the Creation Kit again, check the event in FO4Edit afterwards, since the
+Creation Kit may replace an event that it doesn't know.
 
 | Event | Arm | While it plays |
 |---|---|---|
@@ -1069,13 +1141,12 @@ Game.GetPlayer().PlayIdle(MyArmIdle)
 
 **How it behaves**
 
-- One per arm: a left arm animation and a right arm animation can play together. On the same arm, a new animation
-  without `Locked` cuts one without `Locked` that is playing (or blending back) and starts over, as picking things up
-  quickly does. If either one is `Locked`, the one playing goes on to its end and the new one is refused: the IDLE
-  does not play (`PlayIdle` returns `False` once the IDLE is refused).
-- They always start, whatever the weapon is doing: firing, reloading, a grenade throw. The Locked ones hold back what
-  the weapon would start **after** them (a burst already held goes on until the trigger is released); the others hold
-  back nothing, so the player can, for example, use something with the left hand and keep firing with the right.
+- Each arm plays one animation at a time, so a left arm animation and a right arm animation can play together.
+- On the same arm, a new animation interrupts the current one and starts over, unless one of the two is `Locked`. In that case the
+  current one plays until its end and the new one is refused (`PlayIdle` returns `False`).
+- They always start, even while firing, reloading or throwing a grenade. The `Locked` ones prevent the weapon from starting anything new
+  **after** them, but a burst that is already being fired continues until the trigger is released. The others don't prevent anything, so
+  the player can use something with the left hand while still firing with the right one, for example.
 - `MWB.StopArmAnimation()` blends the arm back to the weapon at once.
 - Switching weapons or holstering ends it.
 - With no weapon out, while the weapon is being drawn, or with a weapon with its own behavior, the IDLE plays the
@@ -1091,7 +1162,7 @@ Game.GetPlayer().PlayIdle(MyArmIdle)
   reference pose. The *WithCamera* events also use `Camera` and `Camera Control`: key them too.
 - The rest of the body comes from the weapon's animation. **The weapon follows the right hand**, so a right arm
   animation carries the weapon with it. On a two-handed weapon, the left hand stays where it was.
-- The blend in and out take 0.1 s each; the blend out starts 0.1 s before the end.
+- The blend in and out take 0.1 s each, and the blend out starts 0.1 s before the end.
 - Annotations work as in any animation: `SoundPlay.<sound>`, and `AnimObjLoad.<ANIO>` / `AnimObjDraw.<ANIO>` for a prop
   in the hand. Give the ANIO record the unload event `AnimObjUnequip`, as the vanilla ones have, so the prop is removed
   when the arm returns to the weapon (with both arms playing, when the second one returns).
@@ -1100,20 +1171,20 @@ Game.GetPlayer().PlayIdle(MyArmIdle)
 
 ## Fire another ammo: `MWB_WeaponFireAmmo`
 
-An annotation that fires one shot of any ammo, named by its editor ID:
+Fires any ammo from the barrel of the equipped weapon. The ammo is named by its editor ID:
 
 ```
 MWB_WeaponFireAmmo.MyAmmoEditorID
 ```
 
-Whoever plays the animation fires it, the player or an NPC. Not set in the JSON file. The shot:
+It works for the player and for NPCs, and it doesn't use the JSON file. The shot:
 
 - comes out of the weapon's muzzle, with its muzzle flash, mods and projectile count;
 - always uses the ammo's own projectile, even if the weapon has a projectile override;
 - does **not** play the weapon's fire sound (add a `SoundPlay` annotation for yours), does **not** use a round from the
   magazine, and never triggers a reload;
 - gives no recoil: the aim does not kick and the spread does not grow;
-- fires once per annotation, at any point of the clip. Add several to fire several shots.
+- fires once per annotation, at any point of the animation. Add several to fire several shots.
 
 Use it instead of the Papyrus `Weapon.Fire()`, which fires from the camera, without a muzzle flash, and uses a round.
 
@@ -1130,24 +1201,23 @@ Use it instead of the Papyrus `Weapon.Fire()`, which fires from the camera, with
 MWB_WeaponLeftFireAmmo.MyAmmoEditorID
 ```
 
-The same shot, but it starts at the character's `WeaponLeft` bone instead of the weapon's muzzle, and goes where the
-weapon aims. With a weapon out, its muzzle flash plays at the left hand for that shot; with fists or no weapon out
-there is no flash. Both annotations can be used in the same clip.
+The same thing, but the shot starts at the character's `WeaponLeft` bone and goes where the weapon aims. With a weapon out, the muzzle
+flash also plays at the left hand for that shot. With fists or no weapon out there is no flash. You can use both annotations in the same
+animation.
 
 ---
 
 ## Use an item: `MWB_UseAlchemyItem`
 
-The vanilla stimpak animation applies the stimpak at its `UseStimpak` annotation: the healing starts, and the stimpak
-leaves the inventory, at that moment. `MWB_UseAlchemyItem` does the same for **any** alchemy item (chems, food, drinks,
-your own items), named by its editor ID:
+Uses any ALCH item: a stimpak, food, a drink or any custom item that you make. In the vanilla stimpak animation, the `UseStimpak`
+annotation is the moment when the healing starts and the stimpak leaves the inventory. `MWB_UseAlchemyItem` does the same for **any**
+item, named by its editor ID:
 
 ```
 MWB_UseAlchemyItem.MyItemEditorID
 ```
 
-Whoever plays the animation, the player or an NPC, uses one of that item from their own inventory. Not set in the JSON
-file.
+The item comes from the inventory of whoever is playing the animation, the player or an NPC. It doesn't use the JSON file.
 
 **Setup**
 
@@ -1192,15 +1262,14 @@ file.
 
 ## Cast a spell: `MWB_CastSpell`
 
-Like `MWB_UseAlchemyItem`, for a spell (SPEL): whoever plays the animation, the player or an NPC, casts the spell at the
-annotation, named by its editor ID:
+Casts any spell (SPEL), like a fireball or just something to run a magic effect on yourself. The spell is cast by whoever is playing the
+animation, the player or an NPC, and is named by its editor ID:
 
 ```
 MWB_CastSpell.MySpellEditorID
 ```
 
-Nothing else is needed: no JSON, keyword, IDLE or inventory item. Any animation can carry it (an IDLE's, a weapon's, a
-reload...).
+You don't need anything else: no JSON, keyword, IDLE or inventory item. It works in any animation (an IDLE, a weapon's, a reload...).
 
 The spell is cast like the Papyrus `Spell.Cast(character)`:
 
@@ -1212,7 +1281,7 @@ The spell is cast like the Papyrus `Spell.Cast(character)`:
 **Notes**
 
 - The editor ID is not case sensitive. An unknown one is written to the log and casts nothing.
-- One spell per annotation; to cast two, use two annotations.
+- One spell per annotation. To cast two, use two annotations.
 - Works in the same places as `MWB_UseAlchemyItem`, and a weapon with its own behavior also casts when the animation
   ends. An animation cut short before the annotation casts nothing.
 
@@ -1220,15 +1289,14 @@ The spell is cast like the Papyrus `Spell.Cast(character)`:
 
 ## Your own annotations: `MWB_Event`
 
-*For mods with their own F4SE plugin.* Any annotation that starts with `MWB_Event.` reaches your plugin, from every
-behavior Modern Weapon Behavior ships (guns, melee, fists, no weapon out, first and third person, Power Armor). Name the
-rest as you like:
+*For advanced users only. It requires your own F4SE plugin.* Any annotation that starts with `MWB_Event.` is sent to your plugin, from every
+behavior that MWB ships (guns, melee, fists, no weapon out, first and third person, Power Armor). You can name the rest as you like:
 
 ```
 MWB_Event.MyMod_ThrowKnife
 ```
 
-Modern Weapon Behavior does nothing with it. Your plugin receives it as a `BSAnimationGraphEvent` on the actor, like
+MWB does nothing with it. Your plugin receives it as a `BSAnimationGraphEvent` on the actor, like
 `weaponFire` or `SoundPlay`:
 
 | Field | Value |
@@ -1248,8 +1316,8 @@ Modern Weapon Behavior does nothing with it. Your plugin receives it as a `BSAni
 MWB.LoadRounds(4)
 ```
 
-Moves up to that many rounds from what the player carries into the magazine of the gun in hand, even past its
-capacity. It never makes ammo: with no rounds left to move, it does nothing.
+Moves up to that many rounds from the player's reserve to the magazine of the equipped gun, even past its capacity. It never creates
+ammo, so it does nothing when there are no rounds left in the reserve.
 
 ---
 
@@ -1259,17 +1327,17 @@ capacity. It never makes ammo: with no rounds left to move, it does nothing.
 MWB.NotifyWeaponGraph("MyGlowOn")
 ```
 
-Sends an animation event to the behavior of the weapon in the player's hands (the one of its model, such as the
-vanilla `RevolverFX`), so a script can start a sequence or a glow on the weapon.
+Sends an animation event to the behavior of the equipped weapon's model (like the vanilla `RevolverFX`), so your script can start a
+sequence or a glow on the weapon.
 
 ---
 
-## Clips
+## Animations
 
-Every clip a weapon can add, by feature. Put them next to the weapon's other clips (and, recommended,
-[generate its AnimTextData](#before-you-start) again).
+All the animations that you can add to a weapon, by feature. Put them next to the weapon's other animations and
+[generate its AnimTextData](#before-you-start) again (recommended).
 
-| Clip | Feature | Person |
+| Animation | Feature | Person |
 |---|---|---|
 | `WPNReloadCropped` | [Looped reload](#looped-reload) | 1st, 3rd |
 | `WPNReloadReserve` | [Tactical reload](#tactical-reload) | 1st, 3rd (with `thirdPerson`) |
@@ -1281,7 +1349,7 @@ Every clip a weapon can add, by feature. Put them next to the weapon's other cli
 | `WPNSprintStart`, `WPNSprintStop` | [Sprint transitions](#sprint-transitions) | 1st |
 | `WPNEquipSprinting`, `WPNEquipFastSprinting` | Sprint transitions with `equip` | 1st |
 | `WPNSprintTacticalStart`, `WPNSprintTactical`, `WPNSprintTacticalStop` | [Tactical sprint](#tactical-sprint-and-slide) | 1st |
-| `WPNSlide` | [Slide](#tactical-sprint-and-slide) | 1st |
+| `WPNSlide`, `WPNSlideLoop`, `WPNSlideEnd` | [Slide](#tactical-sprint-and-slide) | 1st |
 | `WPNInspect`, `WPNInspectEmpty` | [Inspect](#inspect-ammo-check-and-special-attack) | 1st |
 | `WPNAmmoCheck`, `WPNAmmoCheckEmpty` | [Ammo check](#inspect-ammo-check-and-special-attack) | 1st |
 | `WPNSpecialAttack` | [Special attack](#inspect-ammo-check-and-special-attack) | 1st |
@@ -1291,7 +1359,7 @@ Every clip a weapon can add, by feature. Put them next to the weapon's other cli
 
 | Annotation | What it does |
 |---|---|
-| `MWB_Reload.InsertShell`, `MWB_Reload.RemoveShell`, `MWB_Reload.CallLoop` | [Load or take out one shell, start the next pass](#looped-reload): `InsertShell` and `RemoveShell` in any reload clip, `CallLoop` with `loopedReload` |
+| `MWB_Reload.InsertShell`, `MWB_Reload.RemoveShell`, `MWB_Reload.CallLoop` | [Load or take out one shell, start the next loop](#looped-reload): `InsertShell` and `RemoveShell` in any reload animation, `CallLoop` with `loopedReload` |
 | `MWB_WeaponFireAmmo.<ammo editor ID>` | [Fires one shot of that ammo](#fire-another-ammo-mwb_weaponfireammo) |
 | `MWB_WeaponLeftFireAmmo.<ammo editor ID>` | [The same shot, from the left hand](#from-the-left-hand-mwb_weaponleftfireammo) |
 | `MWB_UseAlchemyItem.<item editor ID>` | [Uses one of that item](#use-an-item-mwb_usealchemyitem) |
@@ -1300,62 +1368,67 @@ Every clip a weapon can add, by feature. Put them next to the weapon's other cli
 | `MWB_SwitchFireMode` | [Switches the fire mode](#fire-mode-switch), in `WPNSwitchFireMode` |
 | `MWB_AmmoCheckShow`, `MWB_AmmoCheckHide` | [Show and hide the ammo check display](#ammo-check-display), in `WPNAmmoCheck` / `WPNAmmoCheckEmpty` |
 
-The vanilla annotations keep working as usual (`reloadComplete`, `SoundPlay`, `weaponFire`...); a reload that loads
-shell by shell uses `MWB_Reload` instead of `reloadComplete`.
+The vanilla annotations keep working as usual (`reloadComplete`, `SoundPlay`, `weaponFire`...), but a reload that loads shell by shell uses `MWB_Reload` instead of `reloadComplete`.
 
 ## Player settings
 
-Players can turn off some of the features your weapon uses, on Modern Weapon Behavior's pages in the Dear Modding UI menu
-(or in `Data\F4SE\Plugins\MWB.ini` and `MWB_Custom.ini`). When a feature is off, your weapon simply behaves the vanilla
-way for it.
+Your players can enable or disable some of these features in MWB's pages of the Dear Modding UI menu (or in
+`Data\F4SE\Plugins\MWB.ini` and `MWB_Custom.ini`). When a feature is disabled, your weapon just behaves like in vanilla.
 
 | Option | `MWB.ini` | What it does |
 |---|---|---|
-| Bullet in the chamber | `[BulletInChamber] bEnabled` | **Off by default.** On: a reload with rounds left fills the magazine to its capacity plus one. |
+| Bullet in the chamber | `[BulletInChamber] bEnabled` | **OFF by default.** On: a reload with rounds left fills the magazine to its capacity plus one. |
 | Slide lock | `[SlideLock] bEnabled` | Off: no slide lock. |
 | Fire mode switch | `[FireModeSwitch] bEnabled` | Off: no fire mode switch, and loading a save takes switched weapons back to their own mode. Applies after restarting the game. |
-| Tactical Sprint: Enabled | `[TacticalSprint] bEnabled` | **Off by default.** Off: no tactical sprint, and its clips never play. |
-| Slide: Enabled | `[Slide] bEnabled` | **Off by default.** Off: no slide, and `WPNSlide` never plays. |
-| Fire charged shot on full charge | `[FusionCharge] bEnabled` | **Off by default.** On: a weapon with *Hold input to power* fires by itself at full charge (its *Full power seconds*), and letting go before that cancels the charge; the charged clip and the shot are yours as usual. |
-| Hold to fire semi-automatic | `[SemiAutoHold] bEnabled` | **Off by default.** On: holding the trigger fires a semi-automatic gun again as soon as it would take a new press; your fire clips and fire rate don't change. |
+| Tactical Sprint: Enabled | `[TacticalSprint] bEnabled` | **OFF by default.** Off: no tactical sprint, and its animations never play. |
+| Slide: Enabled | `[Slide] bEnabled` | **OFF by default.** Off: no slide, and its animations never play. |
+| Fire charged shot on full charge | `[FusionCharge] bEnabled` | **OFF by default.** On: a weapon with *Hold input to power* fires by itself at full charge (its *Full power seconds*), and letting go before that cancels the charge. The charged animation and the shot are still yours. |
+| Hold to fire semi-automatic | `[SemiAutoHold] bEnabled` | **OFF by default.** On: holding the trigger fires a semi-automatic gun again as soon as it would take a new press. Your firing animations and fire rate don't change. |
 | Sighted fire jiggle | `[SightedFireJiggle] bEnabled` | Off: no jiggle after a shot fired while aiming (`WPNAfterJiggleFireSingleSightedAdd`, `WPNAfterJiggleFireAutoSightedAdd`). |
+| Weapon inertia | `[ViewmodelInertia] bEnabled` | **OFF by default.** Off: weapons don't react to the camera and movement, and `viewmodelInertia` does nothing. |
+| Wall proximity | `[WallProximity] bEnabled` | **OFF by default.** Off: weapons don't pull back near walls, and `wallProximity` does nothing. |
+| Hit reaction | `[HitReaction] bEnabled` | **OFF by default.** Off: weapons don't react to hits, and `hitReaction` does nothing. |
+| Vanilla weapon movement: While turning, While turning and aiming | `[VanillaMovement] fTurning`, `fTurningAiming` | At 0, your `WPNTurn*Add` and `WPNPitch*Add` animations have no effect. From 1 (the default) to 2, they get stronger. |
+| Vanilla weapon movement: Shake when you stop, Shake when you crouch | `[VanillaMovement] bStopping`, `bCrouching` | Off: no jiggle after moving, landing, crouching or standing up. |
+| Vanilla weapon movement: While jumping | `[VanillaMovement] fJumping` | At 0, your `WPNJump*Add` animations are barely visible, but they still play and their annotations still work. |
+| Vanilla weapon movement: Lower the weapon near objects | `[VanillaMovement] bLowerNearObjects` | Off: your weapon isn't lowered when the player gets too close to something. |
 | Sway with 3D scopes | `[AimWobble] b3DScopes` | Off (the default): 3D scopes stay steady. On, they sway and hold the breath (Alt / L3) as the game's own scopes do. |
 | Detailed log | `[General] bVerboseLog` | On: `MWB.log` shows every step in detail. Turn it on while testing. |
 
 ## Troubleshooting
 
-Everything Modern Weapon Behavior reads, and every problem it finds, is written to `MWB.log`
-(`Documents\My Games\Fallout4\F4SE`). Turn on *Detailed log* in Dear Modding UI, page *Debug* (`bVerboseLog=true` in `MWB.ini`) while testing for every detail: each
-shell loaded, each round chambered, each sprint transition, aim in and aim out clip, tactical reload, weapon action, slide lock, fire mode
-switch, ammo check display, breath held, arm animation, ammo fired, item used and spell cast.
+MWB writes everything that it reads, and every problem that it finds, to `MWB.log` (`Documents\My Games\Fallout4\F4SE`). While testing,
+enable *Detailed log* in the *Debug* page of Dear Modding UI (or `bVerboseLog=true` in `MWB.ini`) to also log everything that happens in
+game: shells and rounds loaded, sprint and ADS transitions, tactical reloads, weapon actions, slide lock, fire mode switches, the ammo
+check display, breath held, arm animations, ammo fired, items used and spells cast.
 
-Modern Weapon Behavior's pages in Dear Modding UI, category *For mod authors*, show the same in game:
+MWB's pages in Dear Modding UI, category *For mod authors*, show the same in game:
 - *Weapon in hand*: what it reads for the equipped weapon: its state right now, which JSON file and entry turn each
   feature on, the keywords that matter and how many animation replacement rules cover it.
 - *Animation Replacer*: each rule that covers the weapon, its conditions one by one (`OK` or `NO` right now), which
-  file each clip played last, the rules that were skipped and why, and a checkbox to pause the replacements while you
+  file each animation played last, the rules that were skipped and why, and a checkbox to pause the replacements while you
   compare with the original animations.
 - *Log*: `MWB.log` live, with search.
 - *Show the debug overlay* (top of *Weapon in hand*, or the *Debug overlay* hotkey in Dear Modding UI's hotkey
-  manager): a window on screen while you play, with the gun state, the clips playing (and the file the replacer chose),
+  manager): a window on screen while you play, with the gun state, the animations playing (and the file the replacer chose),
   the latest animation replacements and the latest animation events with their payload, to check your annotations.
 
 | Problem | Check |
 |---|---|
 | Nothing changes on my weapon. | Is your entry in `MWB.log`? If the file was skipped, the log says why (line and column). Does the keyword or FormID match the weapon? Is the `plugin` name right? |
-| The weapon freezes or snaps to a strange pose when the new clip should play. | The clip is missing from the weapon's animation folder, or its file name doesn't match the one in [Clips](#clips). |
-| Nothing happens at all, even with a correct entry. | Another mod's behavior files may be replacing Modern Weapon Behavior's, or the weapon has a behavior of its own. Let Modern Weapon Behavior win the file conflict. |
+| The weapon freezes or snaps to a strange pose when the new animation should play. | The animation is missing from the weapon's animation folder, or its file name doesn't match the one in [Animations](#animations). |
+| Nothing happens at all, even with a correct entry. | Another mod's behavior files may be replacing MWB's, or the weapon has a behavior of its own. Let MWB win the file conflict. |
 | `MWB.Inspect()` (or another action) returns `False`. | The weapon needs the key in its entry, the player must be in first person, and the action must be able to start right now (inspect and ammo check only from the hip idle). |
 | A looped reload breaks after the first shell. | `WPNReloadCropped.hkx` is missing from the weapon's animation folder. |
-| Aiming in or out snaps to a quick broken pose. | With `aimDownSight` on, both `WPNAimDownSightIn.hkx` and `WPNAimDownSightOut.hkx` must be in the weapon's animation folder. With `bVerboseLog=true`, the log says which clip played without an animation. |
-| Aiming during a reload shows a broken pose. | A matching sighted clip is missing (see [Sighted reload](#sighted-reload)). |
+| Aiming in or out snaps to a quick broken pose. | With `aimDownSight` on, both `WPNAimDownSightIn.hkx` and `WPNAimDownSightOut.hkx` must be in the weapon's animation folder. With `bVerboseLog=true`, the log says which animation played without an animation. |
+| Aiming during a reload shows a broken pose. | A matching sighted animation is missing (see [Sighted reload](#sighted-reload)). |
 | The slide lock doesn't move anything. | Check the bone names: with `bVerboseLog=true`, the log lists the weapon's bones and the ones your entry found. |
 | The fire mode hotkey does nothing. | The player must be in first person, the weapon needs `fireModeSwitch` in its entry, and `Modern Weapon Behavior.esp` must be active. The log says why a switch was refused. |
-| The weapon switches to automatic but shows a broken pose when firing. | The automatic fire clips are missing (see [Fire mode switch](#fire-mode-switch)). |
+| The weapon switches to automatic but shows a broken pose when firing. | The automatic firing animations are missing (see [Fire mode switch](#fire-mode-switch)). |
 | An annotation does nothing. | Check the editor ID in the log (unknown IDs are reported). |
-| The ammo check display points at the HUD's ammo counter instead of the magazine. | The weapon has no node named like its `bone` (default `WeaponMagazine`), or the node is off the screen while the clip plays. Set `bone` to a node of your weapon's model or skeleton that the animation shows; with `bVerboseLog=true`, the log says which name it looked for and where it was. |
+| The ammo check display points at the HUD's ammo counter instead of the magazine. | The weapon has no node named like its `bone` (default `WeaponMagazine`), or the node is off the screen while the animation plays. Set `bone` to a node of your weapon's model or skeleton that the animation shows. With `bVerboseLog=true`, the log says which name it looked for and where it was. |
 | A fire mode pose doesn't move anything. | Check the bone names, as for the slide lock: with `bVerboseLog=true`, the log lists the weapon's bones and the ones your entry found. `Modern Weapon Behavior.esp` must be active, and *Fire mode switch* on. |
 | My revolver (or another weapon without a chamber) gets an extra round on reloads. | Give it an [exclusion](#exclusions) with `bulletInChamber`. |
 | A weapon has a feature it shouldn't. | An [exclusion](#exclusions) takes it away, whatever entry turns it on. |
-| An animation replacement doesn't play. | Is the rule in `MWB.log` (`Animation replacements: N rule(s)`, and a warning for a bad rule)? Is `replace` the name of the file the weapon really plays? Is the file under the right `Animations` folder for the person you are testing? With `bVerboseLog=true`, the log says which file each clip played. The *Animation Replacer* page shows which condition fails. |
+| An animation replacement doesn't play. | Is the rule in `MWB.log` (`Animation replacements: N rule(s)`, and a warning for a bad rule)? Is `replace` the name of the file the weapon really plays? Is the file under the right `Animations` folder for the person you are testing? With `bVerboseLog=true`, the log says which file each animation played. The *Animation Replacer* page shows which condition fails. |
 | My 3D scope doesn't sway, or the breath key does nothing. | Check the scope mod's keywords (see [3D scopes](#3d-scopes)). `MWB.log` says, for each weapon drawn, whether it has a vanilla scope, a 3D scope or no scope. The player may also have turned *Sway with 3D scopes* off in Dear Modding UI. |

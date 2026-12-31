@@ -91,7 +91,7 @@ namespace
         if (!AnimationReplacer::Enabled())
         {
             Panel::DrawMuted(Client,
-                Panel::Tr("Replacer_Off", "No JSON file has a valid animationReplacements rule, so the module is off (it turns on by itself when a rule is loaded)."));
+                Panel::Tr("Replacer_Off", "There isn't any valid animationReplacements rule loaded, so this module is off. It turns on by itself when a rule is loaded."));
             return;
         }
 
@@ -105,15 +105,14 @@ namespace
 
         Panel::DrawMuted(Client,
             Panel::Tr("Replacer_Replace_Info",
-                "Turn off to compare with the original animations. Clips already playing keep their file until they start again. "
-                "This switch is not saved: the replacer is on again the next time the game starts."));
+                "Turn this off to compare with the original animations. Animations that are already playing only change when they start again. This isn't saved, so it will be on again the next time you start the game."));
     }
 
     void DrawConditions(dmui::Client& Client, const AnimationReplacer::RuleCheck& Check)
     {
         if (Check.Lines.empty())
         {
-            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoConditions", "No conditions: the rule always passes."));
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoConditions", "This rule has no conditions, so it always passes."));
             return;
         }
 
@@ -141,18 +140,17 @@ namespace
         if (Weapon)
             (void)dmui::DrawLabeledValue(Client, Panel::FormLabel(*Weapon->Base), Panel::FormOrigin(*Weapon->Base), { .valueStyle = { .tone = dmui::TextTone::kMuted } });
         else
-            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoWeaponGlobal", "No weapon in hand: only global rules (entries without a weapon, keyword or form list) can play."));
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoWeaponGlobal", "You don't have a weapon equipped, so only global rules (entries without a weapon, keyword or form list) can play."));
 
         if (Indices.empty())
         {
-            Panel::DrawMuted(Client, Weapon ? Panel::Tr("Replacer_NoRule", "No rule covers this weapon.") : Panel::Tr("Replacer_NoGlobalRule", "There is no global rule."));
+            Panel::DrawMuted(Client, Weapon ? Panel::Tr("Replacer_NoRule", "This weapon doesn't have any rule.") : Panel::Tr("Replacer_NoGlobalRule", "There isn't any global rule."));
             return;
         }
 
         Panel::DrawMuted(Client,
             Panel::Tr("Replacer_OrderGlobal",
-                "In the order the replacer tries them: rules for this weapon, then form lists with it, keywords, form lists with its keywords, and global rules last. "
-                "For each clip, the first rule that passes plays (chance aside, and if its file is in the clip's graph)."));
+                "The rules are tried in this order: this weapon, form lists with it, its keywords, form lists with its keywords and global rules. The first one that passes and has a file for the current graph plays. Chance is not considered here."));
 
         std::unordered_set<std::string> Chosen;
 
@@ -187,14 +185,14 @@ namespace
 
         if (Plays.empty())
         {
-            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoPlays", "No clip that a rule covers has started yet."));
+            Panel::DrawMuted(Client, Panel::Tr("Replacer_NoPlays", "No animation with a rule has played yet."));
             return;
         }
 
         if (!dmui::ui::BeginTable("replacer-recent", 3, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Clip").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Animation").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
         dmui::ui::TableSetupColumn(Panel::Tr("Column_Played", "Played").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 2.2f);
         dmui::ui::TableSetupColumn(Panel::Tr("Column_When", "When").c_str(), dmui::ui::TableColumnFlags::kWidthFixed, 90.0f);
         dmui::ui::TableHeadersRow();
@@ -236,7 +234,7 @@ namespace
         if (!Skipped.empty())
         {
             (void)dmui::DrawStyledText(Client,
-                Panel::Tr("Replacer_Skipped", "Skipped (the reason is in MWB.log, on the line that starts with the same text; search it on the Log page):"),
+                Panel::Tr("Replacer_Skipped", "Skipped rules. Search for the same text on the Log page to see the reason:"),
                 { .tone = dmui::TextTone::kWarning, .wrapped = true });
 
             for (const auto& Where : Skipped)
@@ -248,7 +246,7 @@ namespace
         if (Rules.empty() || !dmui::ui::BeginTable("replacer-all", 4, dmui::ui::TableFlags::kRowBg | dmui::ui::TableFlags::kBordersInnerH))
             return;
 
-        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Clip").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
+        dmui::ui::TableSetupColumn(Panel::Tr("Column_Clip", "Animation").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
         dmui::ui::TableSetupColumn(Panel::Tr("Column_Plays", "Plays").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.8f);
         dmui::ui::TableSetupColumn(Panel::Tr("Column_For", "For").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.0f);
         dmui::ui::TableSetupColumn(Panel::Tr("Column_Where", "Where").c_str(), dmui::ui::TableColumnFlags::kWidthStretch, 1.4f);

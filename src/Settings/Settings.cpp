@@ -71,6 +71,48 @@ namespace
         { "AimFOV", "bViewmodelZoomMatchesWorld", true, 1.0f, 0.0f, 1.0f },
         { "CrouchCollision", "bEnabled", true, 0.0f, 0.0f, 1.0f },
         { "WeaponHUD", "bAlwaysVisible", true, 0.0f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fTurning", false, -2.0f, -5.0f, 5.0f },
+        { "ViewmodelInertia", "fMovement", false, -2.0f, -5.0f, 5.0f },
+        { "ViewmodelInertia", "fAiming", false, 0.0f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fSmoothness", false, 0.5f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fFalling", false, -2.0f, -5.0f, 5.0f },
+        { "ViewmodelInertia", "fSprinting", false, 0.5f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fReloading", false, 0.6f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fInspecting", false, 1.0f, 0.0f, 1.0f },
+        { "ViewmodelInertia", "fTurningTilt", false, 2.0f, -5.0f, 5.0f },
+        { "ViewmodelInertia", "fMovementTilt", false, 2.0f, -5.0f, 5.0f },
+        { "WallProximity", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "WallProximity", "fDistance", false, 5.0f, 0.0f, 40.0f },
+        { "WallProximity", "fPullBack", false, 10.0f, 0.0f, 30.0f },
+        { "WallProximity", "fRaise", false, 0.0f, -60.0f, 60.0f },
+        { "WallProximity", "fTurn", false, 0.0f, -60.0f, 60.0f },
+        { "WallProximity", "fTilt", false, 0.0f, -60.0f, 60.0f },
+        { "WallProximity", "fAiming", false, 0.0f, 0.0f, 1.0f },
+        { "WallProximity", "fSprinting", false, 1.0f, 0.0f, 1.0f },
+        { "WallProximity", "fReloading", false, 1.0f, 0.0f, 1.0f },
+        { "WallProximity", "fInspecting", false, 1.0f, 0.0f, 1.0f },
+        { "WallProximity", "fSmoothness", false, 0.5f, 0.0f, 1.0f },
+        { "HitReaction", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "HitReaction", "fPush", false, 2.0f, 0.0f, 5.0f },
+        { "HitReaction", "fRotation", false, 2.0f, 0.0f, 5.0f },
+        { "HitReaction", "fTilt", false, 2.0f, 0.0f, 5.0f },
+        { "HitReaction", "fWeakest", false, 0.35f, 0.0f, 1.0f },
+        { "HitReaction", "fExplosions", false, 1.5f, 0.0f, 3.0f },
+        { "HitReaction", "fShake", false, 2.0f, 0.0f, 5.0f },
+        { "HitReaction", "fBlocking", false, 0.5f, 0.0f, 1.0f },
+        { "HitReaction", "fPowerArmor", false, 0.5f, 0.0f, 1.0f },
+        { "HitReaction", "fAiming", false, 0.4f, 0.0f, 1.0f },
+        { "HitReaction", "fSprinting", false, 1.0f, 0.0f, 1.0f },
+        { "HitReaction", "fReloading", false, 1.0f, 0.0f, 1.0f },
+        { "HitReaction", "fInspecting", false, 1.0f, 0.0f, 1.0f },
+        { "HitReaction", "fSmoothness", false, 0.5f, 0.0f, 1.0f },
+        { "VanillaMovement", "fTurning", false, 1.0f, 0.0f, 2.0f },
+        { "VanillaMovement", "fTurningAiming", false, 1.0f, 0.0f, 2.0f },
+        { "VanillaMovement", "bStopping", true, 1.0f, 0.0f, 1.0f },
+        { "VanillaMovement", "bCrouching", true, 1.0f, 0.0f, 1.0f },
+        { "VanillaMovement", "fJumping", false, 1.0f, 0.0f, 1.0f },
+        { "VanillaMovement", "bLowerNearObjects", true, 1.0f, 0.0f, 1.0f },
     } };
 
     struct RetiredKey
@@ -483,5 +525,215 @@ namespace Settings
     bool CrouchCollision()
     {
         return GetToggle(Option::CrouchCollision);
+    }
+
+    bool ViewmodelInertia()
+    {
+        return GetToggle(Option::ViewmodelInertia);
+    }
+
+    float ViewmodelInertiaTurning()
+    {
+        return GetNumber(Option::ViewmodelInertiaTurning);
+    }
+
+    float ViewmodelInertiaMovement()
+    {
+        return GetNumber(Option::ViewmodelInertiaMovement);
+    }
+
+    float ViewmodelInertiaAiming()
+    {
+        return GetNumber(Option::ViewmodelInertiaAiming);
+    }
+
+    float ViewmodelInertiaSmoothness()
+    {
+        return GetNumber(Option::ViewmodelInertiaSmoothness);
+    }
+
+    float ViewmodelInertiaFalling()
+    {
+        return GetNumber(Option::ViewmodelInertiaFalling);
+    }
+
+    float ViewmodelInertiaSprinting()
+    {
+        return GetNumber(Option::ViewmodelInertiaSprinting);
+    }
+
+    float ViewmodelInertiaReloading()
+    {
+        return GetNumber(Option::ViewmodelInertiaReloading);
+    }
+
+    float ViewmodelInertiaInspecting()
+    {
+        return GetNumber(Option::ViewmodelInertiaInspecting);
+    }
+
+    float ViewmodelInertiaTurningTilt()
+    {
+        return GetNumber(Option::ViewmodelInertiaTurningTilt);
+    }
+
+    float ViewmodelInertiaMovementTilt()
+    {
+        return GetNumber(Option::ViewmodelInertiaMovementTilt);
+    }
+
+    bool WallProximity()
+    {
+        return GetToggle(Option::WallProximity);
+    }
+
+    float WallProximityDistance()
+    {
+        return GetNumber(Option::WallProximityDistance);
+    }
+
+    float WallProximityPullBack()
+    {
+        return GetNumber(Option::WallProximityPullBack);
+    }
+
+    float WallProximityRaise()
+    {
+        return GetNumber(Option::WallProximityRaise);
+    }
+
+    float WallProximityTurn()
+    {
+        return GetNumber(Option::WallProximityTurn);
+    }
+
+    float WallProximityTilt()
+    {
+        return GetNumber(Option::WallProximityTilt);
+    }
+
+    float WallProximityAiming()
+    {
+        return GetNumber(Option::WallProximityAiming);
+    }
+
+    float WallProximitySprinting()
+    {
+        return GetNumber(Option::WallProximitySprinting);
+    }
+
+    float WallProximityReloading()
+    {
+        return GetNumber(Option::WallProximityReloading);
+    }
+
+    float WallProximityInspecting()
+    {
+        return GetNumber(Option::WallProximityInspecting);
+    }
+
+    float WallProximitySmoothness()
+    {
+        return GetNumber(Option::WallProximitySmoothness);
+    }
+
+    bool HitReaction()
+    {
+        return GetToggle(Option::HitReaction);
+    }
+
+    float HitReactionPush()
+    {
+        return GetNumber(Option::HitReactionPush);
+    }
+
+    float HitReactionRotation()
+    {
+        return GetNumber(Option::HitReactionRotation);
+    }
+
+    float HitReactionTilt()
+    {
+        return GetNumber(Option::HitReactionTilt);
+    }
+
+    float HitReactionWeakest()
+    {
+        return GetNumber(Option::HitReactionWeakest);
+    }
+
+    float HitReactionExplosions()
+    {
+        return GetNumber(Option::HitReactionExplosions);
+    }
+
+    float HitReactionShake()
+    {
+        return GetNumber(Option::HitReactionShake);
+    }
+
+    float HitReactionBlocking()
+    {
+        return GetNumber(Option::HitReactionBlocking);
+    }
+
+    float HitReactionPowerArmor()
+    {
+        return GetNumber(Option::HitReactionPowerArmor);
+    }
+
+    float HitReactionAiming()
+    {
+        return GetNumber(Option::HitReactionAiming);
+    }
+
+    float HitReactionSprinting()
+    {
+        return GetNumber(Option::HitReactionSprinting);
+    }
+
+    float HitReactionReloading()
+    {
+        return GetNumber(Option::HitReactionReloading);
+    }
+
+    float HitReactionInspecting()
+    {
+        return GetNumber(Option::HitReactionInspecting);
+    }
+
+    float HitReactionSmoothness()
+    {
+        return GetNumber(Option::HitReactionSmoothness);
+    }
+
+    float VanillaTurning()
+    {
+        return GetNumber(Option::VanillaTurning);
+    }
+
+    float VanillaTurningAiming()
+    {
+        return GetNumber(Option::VanillaTurningAiming);
+    }
+
+    bool VanillaStopping()
+    {
+        return GetToggle(Option::VanillaStopping);
+    }
+
+    bool VanillaCrouching()
+    {
+        return GetToggle(Option::VanillaCrouching);
+    }
+
+    float VanillaJumping()
+    {
+        return GetNumber(Option::VanillaJumping);
+    }
+
+    bool VanillaGunDown()
+    {
+        return GetToggle(Option::VanillaGunDown);
     }
 }

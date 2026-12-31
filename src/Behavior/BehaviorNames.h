@@ -117,7 +117,11 @@ namespace BehaviorNames
         "MWB_SprintJumpStopDone"sv,
         "MWB_SprintTacticalEnd"sv,
         "MWB_EquipCut"sv,
-        "MWB_EquipSprintingStop"sv
+        "MWB_EquipSprintingStop"sv,
+        "MWB_SlideLoopPlay"sv,
+        "MWB_SlideLoopEnd"sv,
+        "MWB_SlideEndPlay"sv,
+        "MWB_SlideEndDone"sv
     };
 
     inline constexpr std::array Variables
@@ -148,6 +152,11 @@ namespace BehaviorNames
         Variable{ "iMWB_BoltPlugin"sv, VariableType::Int32, 0 },
         Variable{ "iMWB_BoltInSights"sv, VariableType::Int32, 0 },
         Variable{ "iMWB_SprintJumpStop"sv, VariableType::Int32, 0 },
-        Variable{ "iMWB_SprintJumpLand"sv, VariableType::Int32, 0 }
+        Variable{ "iMWB_SprintJumpLand"sv, VariableType::Int32, 0 },
+        Variable{ "iMWB_StopJiggle"sv, VariableType::Int32, 1 },
+        Variable{ "iMWB_SneakJiggle"sv, VariableType::Int32, 1 },
+        Variable{ "fMWB_JumpAdditive"sv, VariableType::Real, std::bit_cast<std::int32_t>(1.0f) },
+        Variable{ "fMWB_TurnJiggle"sv, VariableType::Real, std::bit_cast<std::int32_t>(1.0f) },
+        Variable{ "iMWB_SlideNext"sv, VariableType::Int32, 0 }
     };
 }

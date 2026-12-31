@@ -16,5 +16,6 @@
 
 namespace Hooks
 {
+    void FindGraphGenerateCall();
     void InstallGraphGenerateHook();
 }
