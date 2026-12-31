@@ -28,6 +28,8 @@ your weapon may need something from you.
     - [Ammo check display](#ammo-check-display)
   - [Slide lock](#slide-lock)
   - [Fire mode switch](#fire-mode-switch)
+  - [Shots: overpenetration, ricochet and instant hit](#shots-overpenetration-ricochet-and-instant-hit)
+  - [Quick reload](#quick-reload)
   - [Animation replacer](#animation-replacer)
 - **Every gun (no JSON)**
   - [Bullet in the chamber](#bullet-in-the-chamber)
@@ -39,7 +41,9 @@ your weapon may need something from you.
   - [Use an item: `MWB_UseAlchemyItem`](#use-an-item-mwb_usealchemyitem)
   - [Cast a spell: `MWB_CastSpell`](#cast-a-spell-mwb_castspell)
   - [Your own annotations: `MWB_Event`](#your-own-annotations-mwb_event)
-  - [Dynamic loops: `MWB_dyn_StartLoop` and `MWB_dyn_EndLoop`](#dynamic-loops-mwb_dyn_startloop-and-mwb_dyn_endloop)
+- **Scripts**
+  - [More rounds in the magazine: `MWB.LoadRounds`](#more-rounds-in-the-magazine-mwbloadrounds)
+  - [Events for the weapon's behavior: `MWB.NotifyWeaponGraph`](#events-for-the-weapons-behavior-mwbnotifyweapongraph)
 - **Reference**
   - [Clips](#clips)
   - [Annotations](#annotations)
@@ -157,6 +161,8 @@ Each entry has **one** of `keyword`, `weapon` or `formList`, and at least one fe
 | `aimDownSight` | No | [Aim in and aim out](#aim-in-and-aim-out) |
 | `slide` | No | [Tactical sprint and slide](#tactical-sprint-and-slide) |
 | `fireLast` | No | [Last shot](#last-shot) |
+| `overpenetration`, `ricochet`, `instantHit` | No | [Shots](#shots-overpenetration-ricochet-and-instant-hit) |
+| `quickReload` | No | [Quick reload](#quick-reload) |
 | `animationReplacements` | No | [Animation replacer](#animation-replacer) (a list of rules, not `true`/`false`) |
 
 **Turning a feature on:** `true` turns it on with its default options. An object (`{ "delay": 0.25 }`) turns it on
@@ -210,7 +216,8 @@ in their own folder, `Data\F4SE\Plugins\MWB\Exclusions\`, one file per mod:
 - Each entry names the weapon, keyword or form list the same way as in [The JSON file](#the-json-file) (`plugin`,
   and `keyword`, `weapon` or `formList`), and lists in `exclude` the features it never gets.
 - `exclude` takes the feature keys of the JSON file (`loopedReload`, `sprintTransitions`, `sightedReload`,
-  `tacticalReload`, `inspect`, `ammoCheck`, `specialAttack`, `slideLock`, `fireModeSwitch`, `aimDownSight`, `slide`, `fireLast`),
+  `tacticalReload`, `inspect`, `ammoCheck`, `specialAttack`, `slideLock`, `fireModeSwitch`, `aimDownSight`, `slide`, `fireLast`,
+  `overpenetration`, `ricochet`, `instantHit`, `quickReload`),
   `bulletInChamber`, `dropUnspentAmmo` (the player option that drops the rounds left in the magazine on the ground when
   reloading) and `manualReload` (the player option that stops the automatic reload on an empty magazine: an excluded
   weapon still reloads on its own).
@@ -729,6 +736,45 @@ two or more identical copies of it in a single stack.
 
 ---
 
+## Shots: overpenetration, ricochet and instant hit
+
+*Player and NPCs, first and third person.* What a shot does when it lands. No animation needed. The keyword can come
+from the weapon or from an OMOD, so a barrel or a magazine can give any of them to the weapon:
+
+```json
+{ "plugin": "MyWeapons.esp", "keyword": "MyArmorPiercingMagazine", "overpenetration": true },
+{ "plugin": "MyWeapons.esp", "keyword": "MyRicochetMagazine", "ricochet": true },
+{ "plugin": "MyWeapons.esp", "weapon": "0x000801", "instantHit": true }
+```
+
+| Key | What it does |
+|---|---|
+| `overpenetration` | The shot goes through the actors it hits, up to three impacts, with full damage on each, and stops at the first wall or object. |
+| `ricochet` | The shot bounces once off anything that is not an actor. The bounce does half the damage. |
+| `instantHit` | A projectile that sticks where it lands (PROJ type **Arrow**) hits at once, like a bullet, instead of flying there. The model still sticks where it lands. Other projectile types ignore it. |
+
+- They work together: a weapon can have the three.
+- They work with bullets (hitscan projectiles) and with projectiles of the **Missile** and **Arrow** types. Grenades,
+  flames and continuous beams are left out, and so are projectiles with an explosion (for overpenetration, only the
+  Missile and Arrow ones) and projectiles of spells.
+- An Arrow projectile that goes through several targets leaves its model only where the shot ends.
+- In V.A.T.S., shots don't bounce, an `instantHit` projectile flies as usual, and a Missile or Arrow doesn't go through
+  its target.
+
+---
+
+## Quick reload
+
+*Player only, first and third person.* The emptier the magazine, the faster the reload: the usual time with a full
+magazine, 80% of it with an empty one, in between for the rest. The speed is set when the reload starts. No
+animation needed.
+
+```json
+{ "plugin": "MyWeapons.esp", "keyword": "MyLightMagazine", "quickReload": true }
+```
+
+---
+
 ## Animation replacer
 
 *First and third person, in and out of Power Armor; the player only.* Plays another animation file in place of one of the weapon's clips when
@@ -1196,47 +1242,25 @@ Modern Weapon Behavior does nothing with it. Your plugin receives it as a `BSAni
 
 ---
 
-## Dynamic loops: `MWB_dyn_StartLoop` and `MWB_dyn_EndLoop`
-
-Any animation can hold a part of itself in a loop until your mod says it's over: an IDLE's dynamic animation (a phone
-taken out with the left hand and held up until the same hotkey is pressed again), an
-[arm animation](#arm-animations), any clip. Annotate the animation with both:
-
-| Annotation | Where |
-|---|---|
-| `MWB_dyn_StartLoop` | where the loop starts (after the "take it out" part) |
-| `MWB_dyn_EndLoop` | where the loop ends (before the "put it away" part) |
-
-The animation plays up to `MWB_dyn_EndLoop`, jumps back to `MWB_dyn_StartLoop` and keeps looping for as long as it
-plays. End the loop from Papyrus (script `MWB`, `akActor` None = the player):
-
-| Function | What it does |
-|---|---|
-| `MWB.EndDynamicLoop(Actor akActor = None)` | Jumps straight to `MWB_dyn_EndLoop`: the rest of the animation plays from there and ends by itself |
-| `MWB.ReleaseDynamicLoop(Actor akActor = None)` | Lets the current pass reach `MWB_dyn_EndLoop` and play on to the end; that animation doesn't loop again until it ends |
-| `MWB.IsDynamicLoopActive(Actor akActor = None)` | True while the actor plays an animation that still loops |
-
-The two that end return False when the actor has no loop playing. A toggle on one hotkey:
+## More rounds in the magazine: `MWB.LoadRounds`
 
 ```papyrus
-If MWB.IsDynamicLoopActive()
-    MWB.EndDynamicLoop()
-Else
-    Game.GetPlayer().PlayIdle(MyPhoneIdle)
-EndIf
+MWB.LoadRounds(4)
 ```
 
-- The player and NPCs, first and third person, any behavior: Modern Weapon Behavior reads the annotations from the
-  animation itself, nothing to declare.
-- `MWB_dyn_StartLoop` has to come before `MWB_dyn_EndLoop`, and both have to be there; otherwise the animation plays
-  once, without the loop, and `MWB.log` says why.
-- Annotations between the two (sounds, `MWB_Event`...) play again on every pass.
-- Keep `MWB_dyn_EndLoop` before the last 0.1 s of the clip: a state that ends on its clip's last moments (as the arm
-  animations do) still sees them.
-- Anything that cuts the animation (`IdleStop`, another IDLE, the Pip-Boy, the weapon put away, a hit) ends the loop
-  with it, and `MWB.IsDynamicLoopActive` turns False. Switching between first and third person stops the other
-  person's animation too: after about a second it no longer counts as looping.
-- The loop holds the animation, not the state playing it: a state that leaves on a timer of its own still leaves.
+Moves up to that many rounds from what the player carries into the magazine of the gun in hand, even past its
+capacity. It never makes ammo: with no rounds left to move, it does nothing.
+
+---
+
+## Events for the weapon's behavior: `MWB.NotifyWeaponGraph`
+
+```papyrus
+MWB.NotifyWeaponGraph("MyGlowOn")
+```
+
+Sends an animation event to the behavior of the weapon in the player's hands (the one of its model, such as the
+vanilla `RevolverFX`), so a script can start a sequence or a glow on the weapon.
 
 ---
 
@@ -1273,7 +1297,6 @@ Every clip a weapon can add, by feature. Put them next to the weapon's other cli
 | `MWB_UseAlchemyItem.<item editor ID>` | [Uses one of that item](#use-an-item-mwb_usealchemyitem) |
 | `MWB_CastSpell.<spell editor ID>` | [Casts that spell](#cast-a-spell-mwb_castspell) |
 | `MWB_Event.<anything>` | [Reaches your own F4SE plugin](#your-own-annotations-mwb_event) |
-| `MWB_dyn_StartLoop`, `MWB_dyn_EndLoop` | [Loop the part between them until Papyrus ends it](#dynamic-loops-mwb_dyn_startloop-and-mwb_dyn_endloop) |
 | `MWB_SwitchFireMode` | [Switches the fire mode](#fire-mode-switch), in `WPNSwitchFireMode` |
 | `MWB_AmmoCheckShow`, `MWB_AmmoCheckHide` | [Show and hide the ammo check display](#ammo-check-display), in `WPNAmmoCheck` / `WPNAmmoCheckEmpty` |
 

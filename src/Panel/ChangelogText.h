@@ -22,7 +22,11 @@ namespace Panel::ChangelogText
         std::string_view Change;
     };
 
-    inline constexpr std::array<Entry, 125> Entries{ {
+    inline constexpr std::array<Entry, 129> Entries{ {
+        { "3.4", "Third person: a single shot no longer sends the weapon's fire event twice, which made some weapons play their muzzle flash or other firing effects again a moment after the shot." },
+        { "3.4", "New weapon features, for the weapons whose mods turn them on: shots that go through several targets, shots that bounce off walls, projectiles that stick where they land and hit at once, and a reload that gets faster the emptier the magazine is. Destiny 2 - Weapon Perks now uses them instead of a plugin of its own." },
+        { "3.4", "For mod authors: the scripts MWB.LoadRounds (puts more rounds in the magazine) and MWB.NotifyWeaponGraph (sends an animation event to the weapon's own behavior)." },
+        { "3.4", "For mod authors: dynamic loops were removed (the MWB_dyn_StartLoop and MWB_dyn_EndLoop annotations and their three scripts). No known mod used them, and the scripts were not working." },
         { "3.3", "Slide: a weapon's own slide animation (WPNSlide) now plays to its end, however long the slide lasts, instead of being cut when the slide is over. Standing up, firing, aiming or reloading still cuts it." },
         { "3.3", "Slide: running into a wall no longer ends it, and it now lasts 0.75 seconds by default (it was 0.6)." },
         { "3.3", "Drawing a weapon while sprinting: if you stop sprinting, the weapon's sprinting draw animation (WPNEquipSprinting) is cut and goes into the sprint stop animation, or into the idle or walk if the weapon has none, instead of playing to its end." },

@@ -55,6 +55,7 @@ namespace
                     { Panel::Loc("Features_BulletInTheChamber", "Bullet in the chamber"), Panel::Loc("Features_BulletInTheChamber_Info", "A reload with rounds left fills the magazine to its capacity plus one."), Source::Option, Option::BulletInChamber },
                     { Panel::Loc("Features_DropUnspentAmmo", "Drop unspent ammo"), Panel::Loc("Features_DropUnspentAmmo_Info", "A reload with rounds left drops them on the ground."), Source::Option, Option::DropUnspentAmmo },
                     { Panel::Loc("Features_ManualReload", "Manual reload"), Panel::Loc("Features_ManualReload_Info", "Only the reload button reloads; the trigger dry fires on an empty magazine."), Source::Option, Option::ManualReload },
+                    { Panel::Loc("Features_QuickReload", "Quick reload"), Panel::Loc("Features_QuickReload_Info", "The emptier the magazine, the faster the reload."), Source::Weapon, std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Movement", "Movement"),
                 {
@@ -90,6 +91,9 @@ namespace
                     { Panel::Loc("Features_FireWhileSprinting", "Fire while sprinting"), Panel::Loc("Features_FireWhileSprinting_Info", "Firing while sprinting does not stop the sprint."), Source::Option, Option::FireWhileSprinting },
                     { Panel::Loc("Features_FireChargedShotOnFullCharge", "Fire charged shot on full charge"), Panel::Loc("Features_FireChargedShotOnFullCharge_Info", "Charged weapons fire by themselves when the charge is full."), Source::Option, Option::FusionCharge },
                     { Panel::Loc("Features_HoldToFireSemiAutomatic", "Hold to fire semi-automatic"), Panel::Loc("Features_HoldToFireSemiAutomatic_Info", "Semi-automatic guns keep firing while you hold the trigger."), Source::Option, Option::SemiAutoHold },
+                    { Panel::Loc("Features_Overpenetration", "Overpenetration"), Panel::Loc("Features_Overpenetration_Info", "Shots go through up to three targets in a row and stop at the first wall."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_Ricochet", "Ricochet"), Panel::Loc("Features_Ricochet_Info", "Shots bounce once off walls and floors, with half the damage."), Source::Weapon, std::nullopt },
+                    { Panel::Loc("Features_InstantHit", "Instant hit"), Panel::Loc("Features_InstantHit_Info", "Projectiles that stick where they land hit at once, like a bullet, instead of flying there."), Source::Weapon, std::nullopt },
                 } },
             { Panel::Loc("FeatureGroup_Animation", "Animation"),
                 {
@@ -97,7 +101,6 @@ namespace
                         Source::Weapon, std::nullopt },
                     { Panel::Loc("Features_ArmAnimations", "Arm animations"), Panel::Loc("Features_ArmAnimations_Info", "Animations for one arm over the weapon, such as using a stimpak with the left hand."), Source::Mods, std::nullopt },
                     { Panel::Loc("Features_AnimationAnnotations", "Animation annotations"), Panel::Loc("Features_AnimationAnnotations_Info", "An animation can fire another ammo (from the weapon or the left hand), use an item, cast a spell or send its own events."), Source::Mods, std::nullopt },
-                    { Panel::Loc("Features_DynamicLoops", "Dynamic loops"), Panel::Loc("Features_DynamicLoops_Info", "Part of an animation loops until a mod ends it."), Source::Mods, std::nullopt },
                     { Panel::Loc("Features_ThirdPersonFixes", "Third person fixes"), Panel::Loc("Features_ThirdPersonFixes_Info", "Fixes to the vanilla third person weapon animations: reloads, bolt action timing and the automatic fire rate."), Source::Always,
                         std::nullopt },
                 } },

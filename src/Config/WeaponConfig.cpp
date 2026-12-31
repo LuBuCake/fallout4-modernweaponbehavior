@@ -225,6 +225,10 @@ namespace
         std::optional<bool>            AimDownSight;
         std::optional<bool>            Slide;
         FeatureValue<FireLastOptions>  FireLast;
+        std::optional<bool>            Overpenetration;
+        std::optional<bool>            Ricochet;
+        std::optional<bool>            InstantHit;
+        std::optional<bool>            QuickReload;
 
         std::optional<std::vector<AnimationOptions>> AnimationReplacements;
     };
@@ -324,7 +328,8 @@ struct glz::meta<WeaponEntry>
         "sprintTransitions", &T::SprintTransitions, "sightedReload", &T::SightedReload, "tacticalReload", &T::TacticalReload,
         "inspect", &T::Inspect, "ammoCheck", &T::AmmoCheck, "specialAttack", &T::SpecialAttack, "slideLock", &T::SlideLock,
         "fireModeSwitch", &T::FireModeSwitch, "aimDownSight", &T::AimDownSight, "slide", &T::Slide,
-        "fireLast", &T::FireLast, "animationReplacements", &T::AnimationReplacements);
+        "fireLast", &T::FireLast, "overpenetration", &T::Overpenetration, "ricochet", &T::Ricochet, "instantHit", &T::InstantHit,
+        "quickReload", &T::QuickReload, "animationReplacements", &T::AnimationReplacements);
 };
 
 template <>
@@ -436,7 +441,7 @@ namespace
 
     using WeaponConfig::Feature;
 
-    constexpr std::array<std::pair<std::string_view, Feature>, 15> FeatureNames{ {
+    constexpr std::array<std::pair<std::string_view, Feature>, 19> FeatureNames{ {
         { "loopedReload"sv, Feature::LoopedReload },
         { "sprintTransitions"sv, Feature::SprintTransitions },
         { "sightedReload"sv, Feature::SightedReload },
@@ -452,6 +457,10 @@ namespace
         { "manualReload"sv, Feature::ManualReload },
         { "slide"sv, Feature::Slide },
         { "fireLast"sv, Feature::FireLast },
+        { "overpenetration"sv, Feature::Overpenetration },
+        { "ricochet"sv, Feature::Ricochet },
+        { "instantHit"sv, Feature::InstantHit },
+        { "quickReload"sv, Feature::QuickReload },
     } };
 
     constexpr glz::opts ReadOptions{ .comments = true };
@@ -639,6 +648,10 @@ namespace
     RuleList<SightedRule>   AimDownSightRules;
     RuleList<SightedRule>   SlideRules;
     RuleList<FireLastRule>  FireLastRules;
+    RuleList<SightedRule>   OverpenetrationRules;
+    RuleList<SightedRule>   RicochetRules;
+    RuleList<SightedRule>   InstantHitRules;
+    RuleList<SightedRule>   QuickReloadRules;
 
     std::array<RuleList<SightedRule>, static_cast<std::size_t>(Feature::Count)> ExclusionRules;
 
@@ -2019,6 +2032,18 @@ namespace
             if (const auto Rule = MakeRule(*Options, FeatureWhere))
                 AddRule(FireLastRules, Form, *Rule, FeatureWhere);
         }
+
+        if (Entry.Overpenetration.value_or(false))
+            AddRule(OverpenetrationRules, Form, SightedRule{}, std::format("{} overpenetration", Where));
+
+        if (Entry.Ricochet.value_or(false))
+            AddRule(RicochetRules, Form, SightedRule{}, std::format("{} ricochet", Where));
+
+        if (Entry.InstantHit.value_or(false))
+            AddRule(InstantHitRules, Form, SightedRule{}, std::format("{} instantHit", Where));
+
+        if (Entry.QuickReload.value_or(false))
+            AddRule(QuickReloadRules, Form, SightedRule{}, std::format("{} quickReload", Where));
     }
 
     void AddEntry(const WeaponEntry& Entry, std::string_view Where)
@@ -2026,7 +2051,9 @@ namespace
         const bool TurnsWeaponFeatureOn = Resolve(Entry.LoopedReload) || Resolve(Entry.SprintTransitions) || Entry.SightedReload.value_or(false) ||
                                           Resolve(Entry.TacticalReload) || Resolve(Entry.Inspect) || Resolve(Entry.AmmoCheck) ||
                                           Entry.SpecialAttack.value_or(false) || Resolve(Entry.SlideLock) || Resolve(Entry.FireModeSwitch) ||
-                                          Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast);
+                                          Entry.AimDownSight.value_or(false) || Entry.Slide.value_or(false) || Resolve(Entry.FireLast) ||
+                                          Entry.Overpenetration.value_or(false) || Entry.Ricochet.value_or(false) || Entry.InstantHit.value_or(false) ||
+                                          Entry.QuickReload.value_or(false);
         const bool ReplacesAnimations = Entry.AnimationReplacements && !Entry.AnimationReplacements->empty();
         const bool Global = !Entry.Keyword && !Entry.Weapon && !Entry.FormList;
 
@@ -2218,6 +2245,18 @@ namespace
                 break;
             case Feature::FireLast:
                 Visit(FireLastRules);
+                break;
+            case Feature::Overpenetration:
+                Visit(OverpenetrationRules);
+                break;
+            case Feature::Ricochet:
+                Visit(RicochetRules);
+                break;
+            case Feature::InstantHit:
+                Visit(InstantHitRules);
+                break;
+            case Feature::QuickReload:
+                Visit(QuickReloadRules);
                 break;
             default:
                 break;
@@ -2500,6 +2539,10 @@ namespace WeaponConfig
         AimDownSightRules.clear();
         SlideRules.clear();
         FireLastRules.clear();
+        OverpenetrationRules.clear();
+        RicochetRules.clear();
+        InstantHitRules.clear();
+        QuickReloadRules.clear();
         AnimationRuleList.clear();
         AnimationTargets.clear();
         SkippedAnimationList.clear();
@@ -2535,7 +2578,9 @@ namespace WeaponConfig
         const std::size_t FormListCount = LoopRules.FormLists.size() + SprintRules.FormLists.size() + SightedRules.FormLists.size() +
                                           TacticalRules.FormLists.size() + InspectRules.FormLists.size() + AmmoCheckRules.FormLists.size() +
                                           SpecialAttackRules.FormLists.size() + SlideLockRules.FormLists.size() + FireModeRules.FormLists.size() +
-                                          AimDownSightRules.FormLists.size() + SlideRules.FormLists.size() + FireLastRules.FormLists.size();
+                                          AimDownSightRules.FormLists.size() + SlideRules.FormLists.size() + FireLastRules.FormLists.size() +
+                                          OverpenetrationRules.FormLists.size() + RicochetRules.FormLists.size() + InstantHitRules.FormLists.size() +
+                                          QuickReloadRules.FormLists.size();
 
         REX::INFO("Form lists: {} feature(s) turned on by a form list", FormListCount);
 
@@ -2549,6 +2594,9 @@ namespace WeaponConfig
             InspectRules.size(), AmmoCheckRules.size(), SpecialAttackRules.size(), SlideLockRules.Keywords.size(), SlideLockRules.Weapons.size(),
             FireModeRules.Keywords.size(), FireModeRules.Weapons.size(), AimDownSightRules.Keywords.size(), AimDownSightRules.Weapons.size(),
             SlideRules.Keywords.size(), SlideRules.Weapons.size(), FireLastRules.Keywords.size(), FireLastRules.Weapons.size(), Files.size());
+
+        REX::INFO("Overpenetration / ricochet / instant hit / quick reload: {} / {} / {} / {} entries", OverpenetrationRules.size(), RicochetRules.size(),
+            InstantHitRules.size(), QuickReloadRules.size());
 
         REX::INFO("Animation replacements: {} rule(s)", AnimationRuleList.size());
 
@@ -2756,6 +2804,26 @@ namespace WeaponConfig
     std::optional<FireModeRule> MatchFireMode(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
     {
         return MatchUnlessExcluded(FireModeRules, Feature::FireModeSwitch, Base, Instance);
+    }
+
+    bool MatchOverpenetration(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        return MatchUnlessExcluded(OverpenetrationRules, Feature::Overpenetration, Base, Instance).has_value();
+    }
+
+    bool MatchRicochet(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        return MatchUnlessExcluded(RicochetRules, Feature::Ricochet, Base, Instance).has_value();
+    }
+
+    bool MatchInstantHit(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        return MatchUnlessExcluded(InstantHitRules, Feature::InstantHit, Base, Instance).has_value();
+    }
+
+    bool MatchQuickReload(RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)
+    {
+        return MatchUnlessExcluded(QuickReloadRules, Feature::QuickReload, Base, Instance).has_value();
     }
 
     bool Excluded(Feature TargetFeature, RE::TESObjectWEAP* Base, const RE::TESObjectWEAP::InstanceData* Instance)

@@ -22,6 +22,7 @@
 #include "Reload/BoltChargeResync.h"
 #include "Reload/DropUnspentAmmo.h"
 #include "Reload/LoopReload.h"
+#include "Reload/QuickReload.h"
 #include "Reload/SightedBoltCharge.h"
 #include "Reload/TacticalReload.h"
 #include "Sprint/Slide.h"
@@ -43,6 +44,13 @@ namespace
 
     struct NotifyAnimationGraph
     {
+        static bool Send(Holder* This, const RE::BSFixedString& Event)
+        {
+            QuickReload::OnEventSending(Event);
+
+            return Original(This, Event);
+        }
+
         static bool Thunk(Holder* This, const RE::BSFixedString& Event)
         {
             const RE::BSFixedString* SentEvent = &Event;
@@ -88,7 +96,7 @@ namespace
 
             if (const auto Replacement = WeaponActions::Replace(*SentEvent))
             {
-                if (Original(This, *Replacement))
+                if (Send(This, *Replacement))
                     return true;
 
                 WeaponActions::Refused(*SentEvent, *Replacement);
@@ -96,14 +104,14 @@ namespace
 
             if (const auto Replacement = BoltChargeResync::Replace(*SentEvent))
             {
-                if (Original(This, *Replacement))
+                if (Send(This, *Replacement))
                 {
                     BoltChargeResync::Taken();
                     return true;
                 }
             }
 
-            if (AsSent && Original(This, *AsSent))
+            if (AsSent && Send(This, *AsSent))
             {
                 TacticalReload::TakenAsSent(*AsSent);
                 BoltChargeResync::OnEventSent(*SentEvent, true);
@@ -114,7 +122,7 @@ namespace
 
             if (const auto Replacement = TacticalReload::Replace(*SentEvent))
             {
-                if (Original(This, *Replacement))
+                if (Send(This, *Replacement))
                 {
                     BoltChargeResync::OnEventSent(*SentEvent, true);
                     DropUnspentAmmo::OnEventSent(*SentEvent, true);
@@ -124,23 +132,23 @@ namespace
                 TacticalReload::Refused();
             }
 
-            EquipCut::BeforeAction(*SentEvent, [This](const RE::BSFixedString& Cut) { return Original(This, Cut); });
+            EquipCut::BeforeAction(*SentEvent, [This](const RE::BSFixedString& Cut) { return Send(This, Cut); });
             SprintFire::OnEventSending(*SentEvent);
             FireLast::OnEventSending(*SentEvent);
             const auto DrawState = FullEquip::Begin(This, *SentEvent);
-            bool Accepted = Original(This, *SentEvent);
+            bool Accepted = Send(This, *SentEvent);
             FullEquip::End(This, DrawState);
 
             if (!Accepted && AimAfterLoad::Refused(*SentEvent))
             {
-                Accepted = Original(This, AimAfterLoad::OpenEvent()) && Original(This, *SentEvent);
+                Accepted = Send(This, AimAfterLoad::OpenEvent()) && Send(This, *SentEvent);
                 AimAfterLoad::Retried(Accepted);
             }
 
             if (!Accepted)
             {
                 if (const auto FallbackEvent = ArmAnimations::RefusedFallback(*SentEvent))
-                    Accepted = Original(This, *FallbackEvent);
+                    Accepted = Send(This, *FallbackEvent);
             }
 
             BoltChargeResync::OnEventSent(*SentEvent, Accepted);

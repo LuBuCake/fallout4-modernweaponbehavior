@@ -33,8 +33,6 @@ namespace Hooks
 
     [[nodiscard]] float ClipLocalTime(const void* Clip);
 
-    void SetClipLocalTime(void* Clip, float Time);
-
     [[nodiscard]] float ClipPlaybackSpeed(const void* Clip);
 
     [[nodiscard]] float ClipDuration(const void* Clip);

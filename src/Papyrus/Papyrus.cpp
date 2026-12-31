@@ -13,10 +13,11 @@
 */
 
 #include "Papyrus.h"
-#include "Animation/DynamicLoop.h"
 #include "HUD/AmmoCheckDisplay.h"
+#include "Reload/ExtraRounds.h"
 #include "Weapon/FireMode.h"
 #include "Weapon/LowerWeapon.h"
+#include "Weapon/WeaponGraphEvent.h"
 #include "Settings/Settings.h"
 
 #include <variant>
@@ -58,21 +59,6 @@ namespace
         return Send("MWB_ArmStop");
     }
 
-    bool EndDynamicLoop(GlobalFunctionSelf, RE::Actor* Actor)
-    {
-        return DynamicLoop::End(Actor) > 0;
-    }
-
-    bool ReleaseDynamicLoop(GlobalFunctionSelf, RE::Actor* Actor)
-    {
-        return DynamicLoop::Release(Actor) > 0;
-    }
-
-    bool IsDynamicLoopActive(GlobalFunctionSelf, RE::Actor* Actor)
-    {
-        return DynamicLoop::Looping(Actor);
-    }
-
     bool SwitchFireModeNative(GlobalFunctionSelf)
     {
         return Papyrus::SwitchFireMode();
@@ -81,6 +67,18 @@ namespace
     bool ToggleLowerWeaponNative(GlobalFunctionSelf)
     {
         return Papyrus::ToggleLowerWeapon();
+    }
+
+    void LoadRounds(GlobalFunctionSelf, std::int32_t Rounds)
+    {
+        if (Rounds > 0)
+            ExtraRounds::Load(static_cast<std::uint32_t>(Rounds));
+    }
+
+    void NotifyWeaponGraph(GlobalFunctionSelf, RE::BSFixedString Event)
+    {
+        if (!Event.empty())
+            WeaponGraphEvent::Send(Event);
     }
 }
 
@@ -92,7 +90,7 @@ namespace Papyrus
 
         if (!PapyrusInterface)
         {
-            REX::WARN("No F4SE Papyrus interface: MWB.Inspect, MWB.AmmoCheck, MWB.SpecialAttack, MWB.StopArmAnimation, MWB.SwitchFireMode, MWB.ToggleLowerWeapon and the dynamic loop functions will not exist");
+            REX::WARN("No F4SE Papyrus interface: MWB.Inspect, MWB.AmmoCheck, MWB.SpecialAttack, MWB.StopArmAnimation, MWB.SwitchFireMode, MWB.ToggleLowerWeapon, MWB.LoadRounds and MWB.NotifyWeaponGraph will not exist");
             return;
         }
 
@@ -107,9 +105,8 @@ namespace Papyrus
             VM->BindNativeMethod(ScriptName, "StopArmAnimation", StopArmAnimation);
             VM->BindNativeMethod(ScriptName, "SwitchFireMode", SwitchFireModeNative);
             VM->BindNativeMethod(ScriptName, "ToggleLowerWeapon", ToggleLowerWeaponNative);
-            VM->BindNativeMethod(ScriptName, "EndDynamicLoop", EndDynamicLoop);
-            VM->BindNativeMethod(ScriptName, "ReleaseDynamicLoop", ReleaseDynamicLoop);
-            VM->BindNativeMethod(ScriptName, "IsDynamicLoopActive", IsDynamicLoopActive);
+            VM->BindNativeMethod(ScriptName, "LoadRounds", LoadRounds, true);
+            VM->BindNativeMethod(ScriptName, "NotifyWeaponGraph", NotifyWeaponGraph, true);
             REX::INFO("Papyrus functions registered on \"{}\"", ScriptName);
 
             return true;

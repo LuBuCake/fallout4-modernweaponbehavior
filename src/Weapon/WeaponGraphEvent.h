@@ -14,25 +14,7 @@
 
 #pragma once
 
-namespace DynamicLoop
+namespace WeaponGraphEvent
 {
-    [[nodiscard]] bool Tracking();
-
-    void Tick();
-
-    void OnClipActivated(const void* Clip, const void* Character);
-
-    [[nodiscard]] float BeforeUpdate(void* Clip, float Delta);
-
-    void AfterUpdate(void* Clip);
-
-    void OnClipDeactivated(const void* Clip);
-
-    [[nodiscard]] std::uint32_t End(RE::Actor* Actor);
-
-    [[nodiscard]] std::uint32_t Release(RE::Actor* Actor);
-
-    [[nodiscard]] bool Looping(RE::Actor* Actor);
-
-    void Reset();
+    void Send(const RE::BSFixedString& Tag);
 }

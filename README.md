@@ -15,7 +15,6 @@ Weapon authors: the [Authors Guide](Modern%20Weapon%20Behavior%20-%20Authors%20G
 * Arm-only animations, one per arm at a time (a new one restarts the arm unless either is locked), with weapon lock (guns and melee weapons), slide lock (with lock and release sounds, nodes hidden while locked, and an option to wait for the last shot clip) and per fire mode weapon bone poses.
 * Animation annotations to fire ammo (with no recoil, from the weapon or from the `WeaponLeft` bone with `MWB_WeaponLeftFireAmmo`), use items and cast spells from any animation.
 * Animation Replacer: weapon mods swap any of their clips for others, in order or at random, by conditions such as magazine and reserve ammo, ammo type, fire mode, aiming, sprinting, tactical sprinting, sliding, sneaking, movement direction, perks, magic effects, actor values, graph variables or the conditions of a Creation Kit form. Rules without a weapon apply to every weapon and to none, for the animations they all share.
-* Dynamic loops: `MWB_dyn_StartLoop` and `MWB_dyn_EndLoop` hold the part of any animation between them in a loop until Papyrus ends it, either jumping straight to the end of the loop or letting the current pass play out.
 * Weapon HUD module (with the names given at the workbench, and an option to keep it from fading out), bullet in the chamber, drop unspent ammo on reload and manual reload, where only the reload button reloads and the trigger on an empty magazine dry fires (the last three with per weapon exclusions).
 * Hold to block for melee and fists, and firing while sprinting in first person.
 * A hotkey to lower and raise the weapon in first person, using the game's own gun down idles.
@@ -23,6 +22,8 @@ Weapon authors: the [Authors Guide](Modern%20Weapon%20Behavior%20-%20Authors%20G
 * Hold to fire semi-automatic: holding the trigger keeps a semi-automatic gun firing, after a short delay so an ordinary click still fires once.
 * Tactical sprint (first and third person) and slide (first person), as in Call of Duty, with optional clips per weapon and a slide sound per floor material; pressing sprint during a tactical sprint goes back to the regular sprint, and jumping while sprinting plays the sprint stop and start clips. The slide follows the slope of the ground (faster downhill, ending uphill) and steers with the movement keys, and an option leaves action points to the tactical sprint alone.
 * Last shot clips: a fire animation of its own for the last round in the magazine, from the hip and from the sights.
+* Shots, per weapon or per workbench part through the JSON files: overpenetration (going through several targets), ricochet off walls, projectiles that stick where they land and hit at once, and a reload that gets faster the emptier the magazine is.
+* Papyrus functions to put more rounds in the magazine (`MWB.LoadRounds`) and to send an animation event to the weapon's own behavior (`MWB.NotifyWeaponGraph`).
 * Bolt charge while aiming that stays in the sights, always follows the shot and carries on through a sprint; in third person the bolt waits for the shot as well.
 * See Through Scopes' 3D scopes follow the real aim, so they no longer blink at the start of a sighted bolt charge or reload.
 * Aim sway and hold breath, the game's own, for regular scopes, 3D scopes and sights without a scope, each with its own setting; an option fades the sway out while holding breath, so the sights glide back to the center. 3D scopes stay still in the sights after every shot.
@@ -96,7 +97,7 @@ Set one of these environment variables and run `xmake install`:
 src/
   main.cpp     F4SE entry points (OG query and load)
   Actions/     first person only actions and weapon actions allowed per weapon
-  Animation/   Animation Replacer, MWB_dyn_StartLoop and MWB_dyn_EndLoop dynamic loops
+  Animation/   Animation Replacer
   Arm/         arm-only animations: weapon lock and arm space
   Config/      the per weapon JSON files and the exclusions
   Core/        runtime check, F4SE messages, the equipped weapon and the gun state
@@ -110,10 +111,11 @@ src/
   Movement/    the shorter collision while crouching
   Panel/       the Dear Modding UI menu (translatable texts): settings, features, exclusions, changelog, weapon in hand, Animation Replacer, log and debug overlay
   Papyrus/     native functions of the MWB script
-  Reload/      looped, sighted and tactical reload, sighted bolt charge, bullet in the chamber, drop unspent ammo, manual reload, bolt charge resync
+  Projectiles/ overpenetration, ricochet and projectiles that hit at once
+  Reload/      looped, sighted and tactical reload, sighted bolt charge, bullet in the chamber, drop unspent ammo, manual reload, bolt charge resync, quick reload, extra rounds
   Settings/    MWB.ini and MWB_Custom.ini (with a one time import of the old MCM settings)
   Sprint/      sprint transitions, third person sprint camera, firing while sprinting, tactical sprint and slide
-  Weapon/      the draw cut by actions, fire mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes) and the weapon's zoom matching the world's
+  Weapon/      the draw cut by actions, fire mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes), events sent to the weapon's own behavior and the weapon's zoom matching the world's
 ```
 
 ## License

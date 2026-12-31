@@ -14,7 +14,6 @@
 
 #include "ClipGeneratorHook.h"
 #include "Animation/AnimationReplacer.h"
-#include "Animation/DynamicLoop.h"
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmSpace.h"
 #include "Weapon/AimDownSight.h"
@@ -387,7 +386,6 @@ namespace
 
             const auto Character = Context ? Read<const void*>(Context, 0) : nullptr;
             MagicAnnotations::OnClipActivated(Clip, Character);
-            DynamicLoop::OnClipActivated(Clip, Character);
 
             if (!IsPlayerCharacter(Character))
             {
@@ -451,17 +449,10 @@ namespace
                 BeforeUpdate = Read<float>(Clip, ClipPlaybackSpeedOffset);
             }
 
-            const bool Looping = DynamicLoop::Tracking();
             const bool Repicking = AnimationReplacer::TrackingLoops();
             const auto RepickBefore = Repicking ? Read<float>(Clip, ClipLocalTimeOffset) : 0.0f;
 
-            if (Looping)
-                Delta = DynamicLoop::BeforeUpdate(Clip, Delta);
-
             Original(Clip, Context, Delta);
-
-            if (Looping)
-                DynamicLoop::AfterUpdate(Clip);
 
             if (Repicking)
                 AnimationReplacer::AfterClipUpdate(Clip, Context, RepickBefore, Delta);
@@ -500,9 +491,6 @@ namespace
 
             ArmSpace::OnClipDeactivated(Clip);
             MagicAnnotations::OnClipDeactivated(Clip);
-
-            if (DynamicLoop::Tracking())
-                DynamicLoop::OnClipDeactivated(Clip);
 
             if (AnimationReplacer::TrackingLoops())
                 AnimationReplacer::OnClipDeactivated(Clip);
@@ -739,14 +727,6 @@ namespace Hooks
     float ClipLocalTime(const void* Clip)
     {
         return Read<float>(Clip, ClipLocalTimeOffset);
-    }
-
-    void SetClipLocalTime(void* Clip, float Time)
-    {
-        Field(Clip, ClipLocalTimeOffset) = Time;
-
-        if (const auto Control = Read<void*>(Clip, ClipAnimationControlOffset))
-            Field(Control, ControlLocalTimeOffset) = Time;
     }
 
     float ClipPlaybackSpeed(const void* Clip)

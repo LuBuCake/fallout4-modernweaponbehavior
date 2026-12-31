@@ -16,7 +16,6 @@
 #include "Actions/FirstPerson.h"
 #include "Actions/WeaponActions.h"
 #include "Animation/AnimationReplacer.h"
-#include "Animation/DynamicLoop.h"
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmAnimations.h"
 #include "Arm/ArmSpace.h"
@@ -40,11 +39,15 @@
 #include "Movement/CrouchCollision.h"
 #include "Panel/Panel.h"
 #include "Papyrus/Papyrus.h"
+#include "Projectiles/ImpactHooks.h"
+#include "Projectiles/Overpenetration.h"
+#include "Projectiles/Ricochet.h"
 #include "Reload/BoltChargeResync.h"
 #include "Reload/BulletInChamber.h"
 #include "Reload/DropUnspentAmmo.h"
 #include "Reload/LoopReload.h"
 #include "Reload/ManualReload.h"
+#include "Reload/QuickReload.h"
 #include "Reload/SightedBoltCharge.h"
 #include "Reload/SightedReload.h"
 #include "Reload/TacticalReload.h"
@@ -78,6 +81,26 @@ namespace
         REL::Version{ 1, 11, 221, 0 },
         REL::Version{ 1, 11, 240, 0 },
     };
+
+    constexpr auto StandaloneWeaponPerks = L"D2WeaponPerks.dll";
+
+    void InstallProjectileFeatures()
+    {
+        if (REX::W32::GetModuleHandleW(StandaloneWeaponPerks))
+        {
+            REX::WARN("D2WeaponPerks.dll is loaded, from an old version of Destiny 2 - Weapon Perks. It does the same as overpenetration, ricochet, instant hit and "
+                      "quick reload, which stay off here. Update Destiny 2 - Weapon Perks, or delete the DLL.");
+            return;
+        }
+
+        QuickReload::Initialize();
+
+        if (!ImpactHooks::Install())
+            return;
+
+        Overpenetration::Install();
+        Ricochet::Install();
+    }
 }
 
 namespace Core
@@ -102,6 +125,8 @@ namespace Core
         AmmoFire::InstallEditorIDHook();
         MagicAnnotations::InstallEditorIDHooks();
         Hooks::InstallSubgraphAnimationHook();
+        Overpenetration::FindCalls();
+        Ricochet::FindCalls();
     }
 
     void PostPostLoad()
@@ -134,6 +159,7 @@ namespace Core
         Hooks::InstallInputHandler();
         Hooks::InstallAttackButtonHook();
         AmmoFire::Install();
+        InstallProjectileFeatures();
         ArmSpace::Install();
         Hooks::InstallGraphGenerateHook();
         BulletInChamber::Install();
@@ -154,7 +180,6 @@ namespace Core
         Reload::Abort("loading a save");
         WeaponGraphSights::Reset();
         Hooks::ForgetClips();
-        DynamicLoop::Reset();
         FusionCharge::Reset();
         MagicAnnotations::Reset();
         SightedReload::Reset();

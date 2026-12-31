@@ -18,10 +18,13 @@
 #include <RE/Fallout.h>
 #include <F4SE/F4SE.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <charconv>
 #include <chrono>
+#include <cmath>
+#include <concepts>
 #include <filesystem>
 #include <format>
 #include <fstream>
