@@ -40,8 +40,6 @@ namespace
         { "DropUnspentAmmo", "bEnabled", true, 0.0f, 0.0f, 1.0f },
         { "ManualReload", "bEnabled", true, 0.0f, 0.0f, 1.0f },
         { "SlideLock", "bEnabled", true, 1.0f, 0.0f, 1.0f },
-        { "FireModeSwitch", "bEnabled", true, 1.0f, 0.0f, 1.0f },
-        { "FireModeSwitch", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
         { "WeaponHUD", "bEnabled", true, 0.0f, 0.0f, 1.0f },
         { "AmmoCheck", "bEveryGun", true, 0.0f, 0.0f, 1.0f },
         { "ThirdPersonSprintFOV", "bEnabled", true, 1.0f, 0.0f, 1.0f },
@@ -113,6 +111,14 @@ namespace
         { "VanillaMovement", "bCrouching", true, 1.0f, 0.0f, 1.0f },
         { "VanillaMovement", "fJumping", false, 1.0f, 0.0f, 1.0f },
         { "VanillaMovement", "bLowerNearObjects", true, 1.0f, 0.0f, 1.0f },
+        { "WallProximity", "fCrouched", false, 0.0f, 0.0f, 1.0f },
+        { "Lean", "bEnabled", true, 0.0f, 0.0f, 1.0f },
+        { "Lean", "bToggle", true, 0.0f, 0.0f, 1.0f },
+        { "Lean", "bAutomatic", true, 0.0f, 0.0f, 1.0f },
+        { "Lean", "bReplaceVanilla", true, 1.0f, 0.0f, 1.0f },
+        { "Lean", "fDistance", false, 30.0f, 5.0f, 50.0f },
+        { "Lean", "fAngle", false, 12.0f, 0.0f, 30.0f },
+        { "Lean", "fSmoothness", false, 0.5f, 0.0f, 1.0f },
     } };
 
     struct RetiredKey
@@ -144,7 +150,6 @@ namespace
 
     std::array<float, OptionCount>              Defaults{};
     std::array<std::atomic<float>, OptionCount> Values{};
-    bool                                        FireModeSwitchAtStartup{ true };
     std::mutex                                  SaveLock;
 
     [[nodiscard]] std::size_t IndexOf(Option Which)
@@ -280,7 +285,6 @@ namespace Settings
             REX::INFO("Settings: the values of the old MCM menu went to MWB_Custom.ini");
         }
 
-        FireModeSwitchAtStartup = Current(Option::FireModeSwitch) != 0.0f;
         LogValues("startup");
     }
 
@@ -337,11 +341,6 @@ namespace Settings
         WriteCustom();
     }
 
-    bool FireModeSwitchPending()
-    {
-        return GetToggle(Option::FireModeSwitch) != FireModeSwitchAtStartup;
-    }
-
     bool VerboseLog()
     {
         return GetToggle(Option::VerboseLog);
@@ -370,16 +369,6 @@ namespace Settings
     bool SlideLock()
     {
         return GetToggle(Option::SlideLock);
-    }
-
-    bool FireModeSwitch()
-    {
-        return FireModeSwitchAtStartup;
-    }
-
-    bool FireModeEveryGun()
-    {
-        return GetToggle(Option::FireModeEveryGun);
     }
 
     bool WeaponHUD()
@@ -735,5 +724,45 @@ namespace Settings
     bool VanillaGunDown()
     {
         return GetToggle(Option::VanillaGunDown);
+    }
+
+    float WallProximityCrouched()
+    {
+        return GetNumber(Option::WallProximityCrouched);
+    }
+
+    bool Lean()
+    {
+        return GetToggle(Option::Lean);
+    }
+
+    bool LeanToggle()
+    {
+        return GetToggle(Option::LeanToggle);
+    }
+
+    bool LeanAutomatic()
+    {
+        return GetToggle(Option::LeanAutomatic);
+    }
+
+    bool LeanReplacesVanilla()
+    {
+        return GetToggle(Option::LeanReplacesVanilla);
+    }
+
+    float LeanDistance()
+    {
+        return GetNumber(Option::LeanDistance);
+    }
+
+    float LeanAngle()
+    {
+        return GetNumber(Option::LeanAngle);
+    }
+
+    float LeanSmoothness()
+    {
+        return GetNumber(Option::LeanSmoothness);
     }
 }

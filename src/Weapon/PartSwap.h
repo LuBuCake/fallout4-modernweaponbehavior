@@ -14,9 +14,15 @@
 
 #pragma once
 
-namespace FireModePose
+namespace PartSwap
 {
-    void Tick(RE::PlayerCharacter* Player, float Delta);
+    void FindCall();
 
-    void Reset();
+    void Install();
+
+    bool Change(RE::PlayerCharacter* Player, const std::vector<RE::BGSMod::Attachment::Mod*>& In, const std::vector<RE::BGSMod::Attachment::Mod*>& Out);
+
+    [[nodiscard]] std::vector<std::uint32_t> PartIDs(RE::PlayerCharacter* Player, const RE::TESObjectWEAP* Base);
+
+    [[nodiscard]] bool HasAll(RE::PlayerCharacter* Player, RE::TESObjectWEAP* Base, const std::vector<RE::BGSMod::Attachment::Mod*>& Parts);
 }

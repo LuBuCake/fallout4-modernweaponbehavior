@@ -27,7 +27,7 @@ namespace FirstPerson
     {
         Events.clear();
 
-        for (const auto Name : { "MWB_Inspect"sv, "MWB_AmmoCheck"sv, "MWB_SpecialAttack"sv, "MWB_SwitchFireModeStart"sv })
+        for (const auto Name : { "MWB_Inspect"sv, "MWB_AmmoCheck"sv, "MWB_SpecialAttack"sv })
             Events.emplace_back(Name);
     }
 

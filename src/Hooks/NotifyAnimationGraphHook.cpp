@@ -17,12 +17,14 @@
 #include "Actions/WeaponActions.h"
 #include "Arm/ArmAnimations.h"
 #include "Arm/ArmSpace.h"
+#include "Fire/ChargeState.h"
 #include "Fire/FusionCharge.h"
 #include "Melee/HoldBlock.h"
 #include "Reload/BoltChargeResync.h"
 #include "Reload/DropUnspentAmmo.h"
 #include "Reload/LoopReload.h"
 #include "Reload/QuickReload.h"
+#include "Reload/ReloadBlock.h"
 #include "Reload/SightedBoltCharge.h"
 #include "Reload/TacticalReload.h"
 #include "Sprint/Slide.h"
@@ -30,7 +32,7 @@
 #include "Weapon/AimAfterLoad.h"
 #include "Weapon/EquipCut.h"
 #include "Weapon/FireLast.h"
-#include "Weapon/FireMode.h"
+#include "Weapon/WeaponMode.h"
 #include "Weapon/FullEquip.h"
 #include "Weapon/ScopeSway.h"
 
@@ -56,6 +58,8 @@ namespace
             const RE::BSFixedString* SentEvent = &Event;
             const RE::BSFixedString* AsSent = nullptr;
 
+            ChargeState::OnEventSending(Event);
+
             if (const auto Translated = TacticalReload::Translate(Event))
             {
                 if (!*Translated)
@@ -79,7 +83,10 @@ namespace
             if (WeaponActions::Refuse(*SentEvent))
                 return false;
 
-            if (FireMode::Refuse(*SentEvent))
+            if (WeaponMode::Refuse(*SentEvent))
+                return false;
+
+            if (ReloadBlock::Refuse(*SentEvent))
                 return false;
 
             if (ScopeSway::Refuse(*SentEvent))
@@ -155,10 +162,11 @@ namespace
             SightedBoltCharge::OnEventSent(*SentEvent, Accepted);
             DropUnspentAmmo::OnEventSent(*SentEvent, Accepted);
             ArmSpace::OnEventSent(*SentEvent, Accepted);
-            FireMode::OnEventSent(*SentEvent, Accepted);
+            WeaponMode::OnEventSent(*SentEvent, Accepted);
             HoldBlock::OnEventSent(*SentEvent, Accepted);
             SprintFire::OnEventSent(*SentEvent, Accepted);
             FusionCharge::OnEventSent(*SentEvent, Accepted);
+            ChargeState::OnEventSent(*SentEvent, Accepted);
             Reload::TraceSent(*SentEvent, Accepted, "NotifyAnimationGraphImpl"sv);
 
             return Accepted;

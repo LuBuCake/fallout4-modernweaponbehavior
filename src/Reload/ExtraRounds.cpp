@@ -14,6 +14,7 @@
 
 #include "ExtraRounds.h"
 #include "Core/EquippedWeapon.h"
+#include "MagazineMemory.h"
 #include "Settings/Settings.h"
 
 namespace
@@ -33,10 +34,29 @@ namespace
 
         const auto Loaded = std::min(Rounds, Carried - Weapon->Data->ammoCount);
 
+        MagazineMemory::Accept();
         Weapon->Data->ammoCount += Loaded;
 
         if (Settings::VerboseLog())
             REX::INFO("Load rounds: {} more in the magazine, now {}", Loaded, Weapon->Data->ammoCount);
+    }
+
+    void SetNow(std::uint32_t Rounds)
+    {
+        const auto Player = RE::PlayerCharacter::GetSingleton();
+        const auto Weapon = Core::GetEquippedWeapon(Player);
+
+        if (!Weapon || !Weapon->Data || !Weapon->Data->ammo)
+            return;
+
+        const auto Carried = static_cast<std::uint32_t>(Player->GetInventoryObjectCount(Weapon->Data->ammo));
+        const auto Before = Weapon->Data->ammoCount;
+
+        MagazineMemory::Accept();
+        Weapon->Data->ammoCount = std::min(Rounds, Carried);
+
+        if (Settings::VerboseLog())
+            REX::INFO("Set loaded rounds: {} -> {}, {} carried", Before, Weapon->Data->ammoCount, Carried);
     }
 }
 
@@ -45,5 +65,10 @@ namespace ExtraRounds
     void Load(std::uint32_t Rounds)
     {
         F4SE::GetTaskInterface()->AddTask([Rounds]() { LoadNow(Rounds); });
+    }
+
+    void Set(std::uint32_t Rounds)
+    {
+        F4SE::GetTaskInterface()->AddTask([Rounds]() { SetNow(Rounds); });
     }
 }

@@ -51,7 +51,7 @@ namespace
 
     constexpr std::size_t LayerCount = static_cast<std::size_t>(WeaponBones::Layer::Count);
 
-    constexpr std::array<std::string_view, LayerCount> LayerNames{ "Slide lock"sv, "Fire mode (auto)"sv, "Fire mode (single)"sv };
+    constexpr std::array<std::string_view, LayerCount> LayerNames{ "Slide lock"sv, "Last weapon mode"sv, "Weapon mode"sv };
 
     template <class T>
     [[nodiscard]] T Read(const void* Base, std::ptrdiff_t Offset)

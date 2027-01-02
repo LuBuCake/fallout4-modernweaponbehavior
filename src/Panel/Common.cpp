@@ -24,7 +24,7 @@ namespace
 
     constexpr int WeaponLockTries = 50;
 
-    constexpr std::array<std::pair<Feature, Panel::Text>, 22> FeatureLabels{ {
+    constexpr std::array<std::pair<Feature, Panel::Text>, 24> FeatureLabels{ {
         { Feature::LoopedReload, Panel::Loc("Feature_LoopedReload", "Looped reload") },
         { Feature::SprintTransitions, Panel::Loc("Feature_SprintTransitions", "Sprint transitions") },
         { Feature::SightedReload, Panel::Loc("Feature_SightedReload", "Sighted reload") },
@@ -33,7 +33,7 @@ namespace
         { Feature::AmmoCheck, Panel::Loc("Feature_AmmoCheck", "Ammo check") },
         { Feature::SpecialAttack, Panel::Loc("Feature_SpecialAttack", "Special attack") },
         { Feature::SlideLock, Panel::Loc("Feature_SlideLock", "Slide lock") },
-        { Feature::FireModeSwitch, Panel::Loc("Feature_FireModeSwitch", "Fire mode switch") },
+        { Feature::WeaponModeSwitch, Panel::Loc("Feature_WeaponModeSwitch", "Weapon mode switch") },
         { Feature::BulletInChamber, Panel::Loc("Feature_BulletInChamber", "Bullet in the chamber") },
         { Feature::DropUnspentAmmo, Panel::Loc("Feature_DropUnspentAmmo", "Drop unspent ammo") },
         { Feature::AimDownSight, Panel::Loc("Feature_AimDownSight", "Aim in and aim out") },
@@ -47,6 +47,8 @@ namespace
         { Feature::ViewmodelInertia, Panel::Loc("Feature_ViewmodelInertia", "Weapon inertia") },
         { Feature::WallProximity, Panel::Loc("Feature_WallProximity", "Wall proximity") },
         { Feature::HitReaction, Panel::Loc("Feature_HitReaction", "Hit reaction") },
+        { Feature::BlockReload, Panel::Loc("Feature_BlockReload", "No reload") },
+        { Feature::WeaponGraphEvents, Panel::Loc("Feature_WeaponGraphEvents", "Weapon graph events") },
     } };
 }
 

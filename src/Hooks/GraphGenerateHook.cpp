@@ -14,6 +14,7 @@
 
 #include "GraphGenerateHook.h"
 #include "Arm/ArmSpace.h"
+#include "Movement/LeanPose.h"
 #include "Viewmodel/ViewmodelMotion.h"
 #include "Weapon/WeaponBones.h"
 
@@ -39,6 +40,7 @@ namespace
             WeaponBones::OnGenerate(Character, Output);
             ArmSpace::OnGenerate(Character, Output);
             ViewmodelMotion::OnGenerate(Character, Output);
+            LeanPose::OnGenerate(Character, Output);
         }
 
         inline static REL::Relocation<decltype(Thunk)> Original;
@@ -106,7 +108,7 @@ namespace Hooks
         if (!CallSite || *reinterpret_cast<const std::uint8_t*>(*CallSite) != 0xE8)
         {
             REX::WARN("The call to hkbBehaviorGraph::generate was not found (another mod may have it). Arm animations play in the "
-                      "weapon's torso space, and the slide lock, the weapon inertia, the wall proximity and the hit reaction are off.");
+                      "weapon's torso space, and the slide lock, the weapon inertia, the wall proximity, the hit reaction and the lean are off.");
             return;
         }
 

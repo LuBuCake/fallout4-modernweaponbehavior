@@ -16,12 +16,14 @@
 #include "Actions/FirstPerson.h"
 #include "Actions/WeaponActions.h"
 #include "Animation/AnimationReplacer.h"
+#include "Conditions/Conditions.h"
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmAnimations.h"
 #include "Arm/ArmSpace.h"
 #include "Behavior/NameInjection.h"
 #include "Config/WeaponConfig.h"
 #include "Fire/AmmoFire.h"
+#include "Fire/ChargeState.h"
 #include "Fire/FusionCharge.h"
 #include "HUD/AmmoCheckDisplay.h"
 #include "HUD/WeaponHUD.h"
@@ -37,6 +39,7 @@
 #include "Hooks/UpdateAnimationHook.h"
 #include "Melee/HoldBlock.h"
 #include "Movement/CrouchCollision.h"
+#include "Movement/Lean.h"
 #include "Panel/Panel.h"
 #include "Papyrus/Papyrus.h"
 #include "Projectiles/ImpactHooks.h"
@@ -59,8 +62,11 @@
 #include "Weapon/AimAfterLoad.h"
 #include "Weapon/AimDownSight.h"
 #include "Weapon/EquipCut.h"
-#include "Weapon/FireMode.h"
-#include "Weapon/FireModePose.h"
+#include "Weapon/WeaponGraphWatch.h"
+#include "Reload/MagazineMemory.h"
+#include "Weapon/WeaponMode.h"
+#include "Weapon/WeaponModePose.h"
+#include "Weapon/PartSwap.h"
 #include "Weapon/ScopeSway.h"
 #include "Viewmodel/ViewmodelHits.h"
 #include "Weapon/VanillaMovement.h"
@@ -124,6 +130,7 @@ namespace Core
 
     void F4SELoaded()
     {
+        MagazineMemory::RegisterSave();
         Settings::Load();
         NameInjection::Install();
         Papyrus::Register();
@@ -133,6 +140,8 @@ namespace Core
         Hooks::FindGraphGenerateCall();
         Overpenetration::FindCalls();
         Ricochet::FindCalls();
+        PartSwap::FindCall();
+        Lean::FindCall();
     }
 
     void PostPostLoad()
@@ -143,6 +152,7 @@ namespace Core
     void GameDataReady()
     {
         WeaponConfig::Load();
+        Conditions::Initialize();
         AnimationReplacer::Install();
         Reload::Initialize();
         TacticalReload::Initialize();
@@ -152,7 +162,8 @@ namespace Core
         FirstPerson::Initialize();
         EquipCut::Initialize();
         AmmoCheckDisplay::Initialize();
-        FireMode::Initialize();
+        WeaponMode::Initialize();
+        PartSwap::Install();
         Hooks::InstallAnimationEventHook();
         Hooks::InstallActorAnimationEventHook();
         Hooks::InstallGraphManagerEventHook();
@@ -179,6 +190,7 @@ namespace Core
         TacticalSprint::Install();
         Slide::Install();
         CrouchCollision::Install();
+        Lean::Install();
         SprintSpeeds::Install();
         WeaponHUD::Install();
     }
@@ -189,6 +201,7 @@ namespace Core
         WeaponGraphSights::Reset();
         Hooks::ForgetClips();
         FusionCharge::Reset();
+        ChargeState::Reset();
         MagicAnnotations::Reset();
         SightedReload::Reset();
         SightedBoltCharge::Reset();
@@ -200,9 +213,11 @@ namespace Core
         ViewmodelHits::Reset();
         ViewmodelMotion::Reset();
         SlideLock::Reset();
-        FireModePose::Reset();
+        WeaponModePose::Reset();
         WeaponBones::Reset();
-        FireMode::Reset();
+        WeaponMode::Reset();
+        MagazineMemory::Reset();
+        WeaponGraphWatch::Reset();
         BulletInChamber::Reset();
         DropUnspentAmmo::Reset();
         ScopeSway::Reset();
@@ -210,6 +225,7 @@ namespace Core
         SprintFire::Reset();
         TacticalSprint::Reset();
         CrouchCollision::Reset();
+        Lean::Reset();
         Slide::Reset();
         AimAfterLoad::Reset();
     }

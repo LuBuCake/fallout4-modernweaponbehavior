@@ -17,6 +17,8 @@
 
 namespace
 {
+    constexpr std::uint64_t PointerBits = 0x0000FFFFFFFFFFF8;
+
     void SendNow(const RE::BSFixedString& Tag)
     {
         const auto Player = RE::PlayerCharacter::GetSingleton();
@@ -42,5 +44,21 @@ namespace WeaponGraphEvent
     void Send(const RE::BSFixedString& Tag)
     {
         F4SE::GetTaskInterface()->AddTask([Tag]() { SendNow(Tag); });
+    }
+
+    std::vector<std::uint64_t> Graphs(RE::PlayerCharacter* Player)
+    {
+        std::vector<std::uint64_t>                       Found;
+        RE::BSTSmartPointer<RE::BSAnimationGraphManager> Manager;
+
+        if (!Player || !static_cast<RE::IAnimationGraphManagerHolder*>(Player)->GetAnimationGraphManagerImpl(Manager) || !Manager)
+            return Found;
+
+        Found.push_back(reinterpret_cast<std::uint64_t>(Manager.get()));
+
+        for (const auto& Dependent : Manager->subManagers)
+            Found.push_back(Dependent.ptrAndFlagsStorage & PointerBits);
+
+        return Found;
     }
 }

@@ -21,8 +21,8 @@ namespace WeaponBones
     enum class Layer
     {
         SlideLock,
-        FireModeAuto,
-        FireModeSingle,
+        LastMode,
+        CurrentMode,
 
         Count
     };

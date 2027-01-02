@@ -14,21 +14,15 @@
 
 #pragma once
 
+#include "Conditions/Conditions.h"
 #include "Core/EquippedWeapon.h"
 
 namespace AnimationReplacer
 {
-    struct ConditionLine
-    {
-        std::string         Label;
-        std::optional<bool> Holds;
-        std::uint32_t       Depth{ 0 };
-    };
-
     struct RuleCheck
     {
-        bool                       Holds{ false };
-        std::vector<ConditionLine> Lines;
+        bool                          Holds{ false };
+        std::vector<Conditions::Line> Lines;
     };
 
     struct ClipPlay
@@ -42,8 +36,6 @@ namespace AnimationReplacer
     void Install();
 
     [[nodiscard]] bool Enabled();
-
-    void Tick(RE::PlayerCharacter* Player);
 
     [[nodiscard]] bool TrackingLoops();
 

@@ -26,5 +26,7 @@ namespace FusionCharge
 
     void OnAnimationEvent(const RE::BSAnimationGraphEvent& Event, const void* Source);
 
+    void Abort(RE::PlayerCharacter* Player);
+
     void Reset();
 }

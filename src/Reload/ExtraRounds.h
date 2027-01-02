@@ -17,4 +17,6 @@
 namespace ExtraRounds
 {
     void Load(std::uint32_t Rounds);
+
+    void Set(std::uint32_t Rounds);
 }

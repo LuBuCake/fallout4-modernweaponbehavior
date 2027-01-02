@@ -62,6 +62,7 @@ namespace
                     { Panel::Loc("Features_SprintTransitions", "Sprint transitions"), Panel::Loc("Features_SprintTransitions_Info", "Custom animations for starting and stopping a sprint, and for equipping a weapon while sprinting."), Source::Weapon, std::nullopt },
                     { Panel::Loc("Features_TacticalSprint", "Tactical sprint"), Panel::Loc("Features_TacticalSprint_Info", "Press the sprint button again while sprinting to run even faster."), Source::Option, Option::TacticalSprint },
                     { Panel::Loc("Features_Slide", "Slide"), Panel::Loc("Features_Slide_Info", "Crouch while sprinting to slide forward. You go faster downhill, and going uphill ends the slide."), Source::Option, Option::Slide },
+                    { Panel::Loc("Features_Lean", "Lean"), Panel::Loc("Features_Lean_Info", "Lean to the left and to the right with hotkeys, in first person, third person and Power Armor."), Source::Option, Option::Lean },
                     { Panel::Loc("Features_CrouchCollision", "Crouch collision"), Panel::Loc("Features_CrouchCollision_Info", "Makes your collision shorter while crouched, so you can go under low obstacles."),
                         Source::Option, Option::CrouchCollision },
                     { Panel::Loc("Features_ThirdPersonSprintFieldOfView", "Third person sprint field of view"), Panel::Loc("Features_ThirdPersonSprintFieldOfView_Info", "The vanilla effect that widens the field of view while sprinting in third person."), Source::Option, Option::ThirdPersonSprintFOV },
@@ -71,7 +72,7 @@ namespace
                 {
                     { Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack", "Inspect, ammo check and special attack"), Panel::Loc("Features_InspectAmmoCheckAndSpecialAttack_Info", "New animations that can be called from a hotkey or from a mod's script. The ammo check also shows how full the magazine is."),
                         Source::Weapon, std::nullopt },
-                    { Panel::Loc("Features_FireModeSwitch", "Fire mode switch"), Panel::Loc("Features_FireModeSwitch_Info", "Lets you switch between automatic and semi-automatic on the fly with a custom animation."), Source::Weapon,
+                    { Panel::Loc("Features_WeaponModeSwitch", "Weapon mode switch"), Panel::Loc("Features_WeaponModeSwitch_Info", "Lets weapons that support it change how they work with the press of a key, without having to draw them again."), Source::Weapon,
                         std::nullopt },
                     { Panel::Loc("Features_SlideLock", "Slide lock"), Panel::Loc("Features_SlideLock_Info", "The slide or bolt stays back when the magazine is empty."), Source::Weapon, std::nullopt },
                     { Panel::Loc("Features_ViewmodelInertia", "Weapon inertia"), Panel::Loc("Features_ViewmodelInertia_Info", "Your weapon smoothly reacts when you look around, move, jump and land in first person."),

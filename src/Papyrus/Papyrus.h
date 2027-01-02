@@ -22,7 +22,7 @@ namespace Papyrus
 
     bool AmmoCheck();
 
-    bool SwitchFireMode();
+    bool SwitchWeaponMode();
 
     bool ToggleLowerWeapon();
 }

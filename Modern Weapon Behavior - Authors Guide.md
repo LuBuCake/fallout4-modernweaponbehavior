@@ -2,7 +2,7 @@
 
 Welcome to the guide for Modern Weapon Behavior (MWB)! Here you'll find everything you need to bring its features to your
 weapon mods: bullet counted reloads, sprint and ADS transitions, sighted and tactical reloads, inspection and ammo check
-animations, slide lock, fire mode switch and more.
+animations, slide lock, weapon mode switch and more.
 
 Most features are enabled per weapon with a small `.json` file that ships with your mod. The others are animation
 annotations or IDLE records that work with any animation. Your players never have to edit anything.
@@ -27,7 +27,8 @@ from you.
   - [Inspect, ammo check and special attack](#inspect-ammo-check-and-special-attack)
     - [Ammo check display](#ammo-check-display)
   - [Slide lock](#slide-lock)
-  - [Fire mode switch](#fire-mode-switch)
+  - [Weapon mode switch](#weapon-mode-switch)
+  - [Block reload](#block-reload)
   - [Shots: overpenetration, ricochet and instant hit](#shots-overpenetration-ricochet-and-instant-hit)
   - [Quick reload](#quick-reload)
   - [Weapon inertia](#weapon-inertia)
@@ -46,7 +47,7 @@ from you.
   - [Your own annotations: `MWB_Event`](#your-own-annotations-mwb_event)
 - **Scripts**
   - [More rounds in the magazine: `MWB.LoadRounds`](#more-rounds-in-the-magazine-mwbloadrounds)
-  - [Events for the weapon's behavior: `MWB.NotifyWeaponGraph`](#events-for-the-weapons-behavior-mwbnotifyweapongraph)
+  - [Events by conditions: `weaponGraphEvents`](#events-by-conditions-weapongraphevents)
 - **Reference**
   - [Animations](#animations)
   - [Annotations](#annotations)
@@ -126,7 +127,6 @@ list with weapons and keywords, and enables the features that it uses:
             "ammoCheck": true,
             "specialAttack": true,
             "slideLock": { "bones": [ { "name": "WeaponBolt", "y": -10 } ] },
-            "fireModeSwitch": true,
             "aimDownSight": true
         },
         {
@@ -160,7 +160,9 @@ Each entry has **one** of `keyword`, `weapon` or `formList`, and at least one fe
 | `tacticalReload` | No | [Tactical reload](#tactical-reload) |
 | `inspect`, `ammoCheck`, `specialAttack` | No | [Inspect, ammo check and special attack](#inspect-ammo-check-and-special-attack) |
 | `slideLock` | No | [Slide lock](#slide-lock) |
-| `fireModeSwitch` | No | [Fire mode switch](#fire-mode-switch) |
+| `weaponModeSwitch` | No | [Weapon mode switch](#weapon-mode-switch) |
+| `blockReload` | No | [Block reload](#block-reload) |
+| `weaponGraphEvents` | No | [Events by conditions](#events-by-conditions-weapongraphevents) |
 | `aimDownSight` | No | [Aim in and aim out](#aim-in-and-aim-out) |
 | `slide` | No | [Tactical sprint and slide](#tactical-sprint-and-slide) |
 | `fireLast` | No | [Last shot](#last-shot) |
@@ -226,7 +228,7 @@ that works with every gun (like [Bullet in the chamber](#bullet-in-the-chamber))
 - Each entry names the weapon, keyword or form list the same way as in [The JSON file](#the-json-file) (`plugin`,
   and `keyword`, `weapon` or `formList`), and lists in `exclude` the features it never gets.
 - `exclude` takes the feature keys of the JSON file (`loopedReload`, `sprintTransitions`, `sightedReload`,
-  `tacticalReload`, `inspect`, `ammoCheck`, `specialAttack`, `slideLock`, `fireModeSwitch`, `aimDownSight`, `slide`, `fireLast`,
+  `tacticalReload`, `inspect`, `ammoCheck`, `specialAttack`, `slideLock`, `weaponModeSwitch`, `blockReload`, `weaponGraphEvents`, `aimDownSight`, `slide`, `fireLast`,
   `overpenetration`, `ricochet`, `instantHit`, `quickReload`, `viewmodelInertia`, `wallProximity`,
   `hitReaction`),
   `bulletInChamber`, `dropUnspentAmmo` (the player option that drops the rounds left in the magazine on the ground when
@@ -676,76 +678,124 @@ Each bone:
 
 ---
 
-## Fire mode switch
+## Weapon mode switch
 
-*First person.* MWB lets your players switch between automatic and semi-automatic on the fly with a custom animation,
-`WPNSwitchFireMode`. The chosen mode is kept for that weapon in their saves.
-
-It doesn't need any options, so just enable it with `true`.
-
-```json
-{ "plugin": "MyWeapons.esp", "keyword": "AnimsMyRifle", "fireModeSwitch": true }
-```
-
-**A pose for each mode (optional).** You can keep bones of the weapon in a different position for each mode, just like the slide lock
-does. This is useful for the fire selector, for example. It works on top of every animation, in first and third person, follows the
-switch as it happens and is already there when the weapon is drawn.
+Your weapon can change how it works in the player's hands with the press of a key, without having to be drawn again: semi-automatic to
+automatic, a rifle that becomes a charged weapon, another barrel, another ammo, another sight. A mode is just a list of weapon mods
+(OMOD) from your plugin. MWB swaps them and nothing else, so everything that a mode changes is in your mods.
 
 ```json
 {
     "plugin": "MyWeapons.esp",
     "keyword": "AnimsMyRifle",
-    "fireModeSwitch": {
-        "autoBones": [ { "name": "WeaponExtra1", "pitch": -5 } ],
-        "singleBones": [ { "name": "WeaponExtra1", "pitch": 5 } ],
-        "blend": 0.1
+    "weaponModeSwitch": {
+        "modes": [
+            { "name": "Semi-automatic", "parts": [ "0x000810" ] },
+            { "name": "Automatic", "parts": [ "0x000811" ] },
+            { "name": "Charged", "parts": [ "0x000812", "0x000813" ], "when": { "hasPerks": [ "0x000820" ] } }
+        ]
     }
 }
 ```
 
+Each press goes to the **next mode of the list**, in order, and back to the first one after the last. A mode whose `when` doesn't pass is
+skipped. You can have as many modes as you want, two at least.
+
 | Option | Default | Description |
 |---|---|---|
-| `autoBones` | none | The bones to move while the weapon is automatic. Each bone takes the same keys as in [Slide lock](#slide-lock) (`name`, `x`, `y`, `z`, `pitch`, `roll`, `yaw`). |
-| `singleBones` | none | The same, while the weapon is semi-automatic. |
-| `blend` | `0` | Seconds to move from one pose to the other after a switch (0: at once, at the `MWB_SwitchFireMode` annotation). |
+| `modes` | required | The modes, in the order that the key goes through them. |
+| `animation` | `true` | Where `WPNSwitchWeaponMode` plays, see [below](#how-the-animation-works). `true` is first person only and `false` is nowhere. |
+| `blend` | `0` | Seconds to move from the `bones` of one mode to the other's. |
 
-A bone listed in only one of the two stays as animated in the other mode. The values add up with the
-[slide lock](#slide-lock)'s if both list the same bone.
+Each mode takes:
 
-**Hotkey:** players bind a key to *Switch fire mode* in Dear Modding UI's hotkey manager. Your mod can also call
-`MWB.SwitchFireMode()` (see [Inspect, ammo check and special attack](#inspect-ammo-check-and-special-attack) for the
-script). It returns `True` if the animation started. In third person the switch is refused (the hotkey does nothing, and
-the function returns `False`).
+| Key | Default | Description |
+|---|---|---|
+| `name` | `"mode 1"`, `"mode 2"`... | The name of the mode in the log and in the Papyrus events. |
+| `parts` | required | The weapon mods of the mode, one per attach point at most. `[]` is the weapon without the mods of the other modes. |
+| `when` | none | Conditions to enter the mode, the same ones of the [Animation Replacer](#animation-replacer) (except `chance` and `actorGraph`). Without it, the mode is always available. |
+| `leaveWhen` | none | Conditions for the weapon to leave the mode by itself. It goes to the first mode of the list that is available. |
+| `bones` | none | Bones to move while the weapon is in the mode, with the same keys as in [Slide lock](#slide-lock). Useful for the fire selector. |
 
-**How the animation works**
+**Semi-automatic and automatic**
 
-- Put an `MWB_SwitchFireMode` annotation where the switch should happen (for example, when the thumb flips the
-  selector). Without the annotation, the weapon switches when the animation ends.
-- It plays like the inspect: only from the hip idle, footsteps keep playing while walking, and it blends back to the
-  idle when it ends.
-- If the player fires, aims, reloads, melees or sprints before the switch, the animation is cut short and the weapon
-  **doesn't** switch.
+Make one weapon mod for each mode, in an attach point of your own that is in the weapon's *Attach Parent Slots*, and without a
+recipe if it shouldn't be at the workbench:
 
-**What switches**
+- **Automatic:** set *IsAutomatic* to true and **add** the keywords `s_30_Auto` (the looping fire sound) and `WeaponTypeAutomatic` (the perks).
+- **Semi-automatic:** set *IsAutomatic* to false and **remove** the same two keywords.
+- Change anything else that you want in them, such as the fire rate, damage or recoil. If another mod of the weapon also changes one of
+  these values, the one with the highest priority wins.
+- The weapon needs the firing animations of both modes: `WPNFireSingleReady` and `WPNFireSingleSighted` (and their variants) for
+  semi-automatic, and `WPNFireAutoReadyForward`, `WPNFireAutoReadyBack` and `WPNFireAutoSighted` for automatic, with their
+  `WPNAfterJiggle*` additives.
 
-- Automatic or semi-automatic fire, from the next shot.
-- The fire sound: automatic weapons in Fallout 4 pick their looping fire sound with the `s_30_Auto` sound keyword,
-  which the switch adds or removes. A weapon whose automatic sound depends on another keyword keeps the sound of the
-  mode it was built with.
-- The perks: the `WeaponTypeAutomatic` keyword is added or removed, so Commando applies in automatic, and Gunslinger
-  and Rifleman in semi-automatic.
-- In automatic, the weapon fires at its rate of fire. Check that it makes sense for a weapon built as semi-automatic.
+**Hotkey:** players bind a key to *Switch weapon mode* in Dear Modding UI's hotkey manager. Your mod can also call
+`MWB.SwitchWeaponMode()`, which returns `True` if the switch started.
 
-**The weapon needs**
+#### How the animation works
 
-- `WPNSwitchFireMode.hkx`, next to the weapon's other animations.
-- The firing animations of both modes: `WPNFireSingleReady` and `WPNFireSingleSighted` (and their variants) for
-  semi-automatic, and `WPNFireAutoReadyForward`, `WPNFireAutoReadyBack` and `WPNFireAutoSighted` for automatic, with
-  their `WPNAfterJiggle*` additives. A pistol usually has only the first set.
-- `Modern Weapon Behavior.esp` active (it comes with MWB).
+The weapon can switch in any camera. Choose where it plays your `WPNSwitchWeaponMode`:
 
-**Not switched:** weapons that charge their shots (such as the Gauss rifle), and a weapon while the player carries
-two or more identical copies of it in a single stack.
+```json
+"animation": { "firstPerson": true, "thirdPerson": true, "powerArmor": true }
+```
+
+| Key | Default | Where the animation is |
+|---|---|---|
+| `firstPerson` | `true` | The weapon's first person folder, with or without Power Armor. |
+| `thirdPerson` | `false` | The weapon's third person folder. |
+| `powerArmor` | `false` | The weapon's third person Power Armor folder. |
+
+Where it is `false`, the weapon switches at once, also while aiming, and the player has to wait one second between two switches. Only turn
+on a key if the weapon has the animation, or the player sees a broken pose.
+
+- Put an `MWB_SwitchWeaponMode` annotation where the switch should happen (for example, when the thumb flips the selector).
+  Without the annotation, the weapon switches when the animation ends.
+- In first person it plays like the inspect: only from the hip idle, footsteps keep playing while walking, and it blends back to the idle when it ends.
+- In third person it plays like the bolt charge: the same animation is used standing, walking and sneaking, and the weapon's own parts move with it.
+- Sounds that are annotated in the animation don't play when the weapon switches at once. Play them from the `MWB_WeaponModeSwitched` event if you need them.
+- If the player fires, aims, reloads, melees or sprints before the switch, the animation is cut short and the weapon **doesn't** switch.
+
+**Good to know**
+
+- The mode is kept in the save, and in a weapon that is dropped or stored, because it is an ordinary weapon mod.
+- The current mode is the one whose `parts` are all on the weapon. If two fit, the one with more parts.
+- If only one mode uses an attach point, leaving it takes the mod out and leaves the place empty. To get the original mod back, list it
+  in the other mode.
+- The magazine keeps its rounds, up to the new capacity. If the mode changes the ammo, the magazine comes in full with the new one,
+  from what the player carries.
+- The weapon doesn't switch while firing, reloading, charging a shot or doing a melee attack.
+- A mod with another `Anims*` keyword doesn't change the animations. Use the [Animation Replacer](#animation-replacer) with
+  `hasKeywords` for that.
+
+**Papyrus events**
+
+```papyrus
+RegisterForExternalEvent("MWB_WeaponModeSwitched", "OnSwitched")
+RegisterForExternalEvent("MWB_WeaponModeUnavailable", "OnUnavailable")
+
+Function OnSwitched(Weapon akWeapon, String asFrom, String asTo, Int aiRoundsBefore, Int aiCapacityBefore)
+Function OnUnavailable(Weapon akWeapon, String asMode)
+```
+
+`OnSwitched` runs after every switch. `OnUnavailable` runs when the player asks for a switch and no other mode is available, so you
+can tell them what is missing. `MWB.SetLoadedRounds(3)` puts that many rounds in the magazine, never more than the player carries.
+If your mode depends on something that only your mod knows, such as kills, count it in your script and write it to a global that `when` checks.
+The weapon itself can show it, with [`weaponGraphEvents`](#events-by-conditions-weapongraphevents).
+
+---
+
+## Block reload
+
+`"blockReload": true` stops the weapon from reloading, with the button or by itself. Drawing it again doesn't fill
+the magazine either: it comes back with the rounds it had. Use it with a keyword that one of your weapon
+mods adds, so it only counts while that mod is on. Give the player a way out when the magazine is empty, such as a `leaveWhen` with
+`"currentLoadedAmmo": { "equalTo": 0 }`.
+
+```json
+{ "plugin": "MyWeapons.esp", "keyword": "MyChargedMode", "blockReload": true }
+```
 
 ---
 
@@ -911,6 +961,7 @@ this file *when* these conditions pass.
 | `currentLoadedAmmo` | Rounds in the magazine right now: `lessThan`, `lessOrEqual`, `equalTo`, `greaterOrEqual`, `greaterThan`. Several can be used together, such as `{ "greaterOrEqual": 1, "lessOrEqual": 5 }`. |
 | `magazinePercent` | How full the magazine is, from 0 to 100, with the same comparisons: `{ "lessOrEqual": 50 }` is half a magazine or less, whatever its size. |
 | `reserveAmmo` | Rounds of the loaded ammo the player carries outside the magazine, with the same comparisons. |
+| `globals` | A list of `{ "global": "0x000832", "greaterThan": 0 }`, with the same comparisons. Give globals by FormID. |
 | `ammoTypes` | A list of ammo. The weapon must have one of them loaded. |
 | `fireMode` | `"automatic"` or `"semiAutomatic"`. Follows the weapon's mods. |
 | `isAiming` | `true` while aiming down the sights (also firing from them), `false` from the hip. |
@@ -1321,14 +1372,27 @@ ammo, so it does nothing when there are no rounds left in the reserve.
 
 ---
 
-## Events for the weapon's behavior: `MWB.NotifyWeaponGraph`
+## Events by conditions: `weaponGraphEvents`
 
-```papyrus
-MWB.NotifyWeaponGraph("MyGlowOn")
+Sends events to the behavior of the weapon's model by conditions, without a script: lights that count kills, a display that changes with
+the ammo, a part that glows while a perk is on. To send an event from your own script instead, use the vanilla function
+`Game.GetPlayer().PlaySubGraphAnimation("MyGlowOn")`. `MWB.NotifyWeaponGraph` did the same thing and was removed in 3.6.
+
+```json
+"weaponGraphEvents": [
+    { "event": "MyLightsOff", "when": { "globals": [ { "global": "0x000830", "equalTo": 0 } ] } },
+    { "event": "MyLightsOn", "when": { "globals": [ { "global": "0x000830", "greaterThan": 0 } ] } }
+]
 ```
 
-Sends an animation event to the behavior of the equipped weapon's model (like the vanilla `RevolverFX`), so your script can start a
-sequence or a glow on the weapon.
+| Key | Default | Description |
+|---|---|---|
+| `event` | required | The name of the event in the weapon's behavior. |
+| `when` | none | The same conditions of the [Animation Replacer](#animation-replacer) (except `chance` and `actorGraph`). Without it, the event is sent when the weapon is drawn. |
+
+- The event is sent when its conditions start to pass. Nothing is sent when they stop, so give the opposite state an event of its own.
+- The events whose conditions pass are sent again when the weapon is drawn or one of its mods changes, so the same one can arrive twice.
+- The conditions are checked ten times per second.
 
 ---
 
@@ -1353,7 +1417,7 @@ All the animations that you can add to a weapon, by feature. Put them next to th
 | `WPNInspect`, `WPNInspectEmpty` | [Inspect](#inspect-ammo-check-and-special-attack) | 1st |
 | `WPNAmmoCheck`, `WPNAmmoCheckEmpty` | [Ammo check](#inspect-ammo-check-and-special-attack) | 1st |
 | `WPNSpecialAttack` | [Special attack](#inspect-ammo-check-and-special-attack) | 1st |
-| `WPNSwitchFireMode` | [Fire mode switch](#fire-mode-switch) | 1st |
+| `WPNSwitchWeaponMode` | [Weapon mode switch](#weapon-mode-switch) | 1st, 3rd (with `thirdPerson` and `powerArmor`) |
 
 ## Annotations
 
@@ -1365,7 +1429,7 @@ All the animations that you can add to a weapon, by feature. Put them next to th
 | `MWB_UseAlchemyItem.<item editor ID>` | [Uses one of that item](#use-an-item-mwb_usealchemyitem) |
 | `MWB_CastSpell.<spell editor ID>` | [Casts that spell](#cast-a-spell-mwb_castspell) |
 | `MWB_Event.<anything>` | [Reaches your own F4SE plugin](#your-own-annotations-mwb_event) |
-| `MWB_SwitchFireMode` | [Switches the fire mode](#fire-mode-switch), in `WPNSwitchFireMode` |
+| `MWB_SwitchWeaponMode` | [Switches the weapon mode](#weapon-mode-switch), in `WPNSwitchWeaponMode` |
 | `MWB_AmmoCheckShow`, `MWB_AmmoCheckHide` | [Show and hide the ammo check display](#ammo-check-display), in `WPNAmmoCheck` / `WPNAmmoCheckEmpty` |
 
 The vanilla annotations keep working as usual (`reloadComplete`, `SoundPlay`, `weaponFire`...), but a reload that loads shell by shell uses `MWB_Reload` instead of `reloadComplete`.
@@ -1379,7 +1443,6 @@ Your players can enable or disable some of these features in MWB's pages of the 
 |---|---|---|
 | Bullet in the chamber | `[BulletInChamber] bEnabled` | **OFF by default.** On: a reload with rounds left fills the magazine to its capacity plus one. |
 | Slide lock | `[SlideLock] bEnabled` | Off: no slide lock. |
-| Fire mode switch | `[FireModeSwitch] bEnabled` | Off: no fire mode switch, and loading a save takes switched weapons back to their own mode. Applies after restarting the game. |
 | Tactical Sprint: Enabled | `[TacticalSprint] bEnabled` | **OFF by default.** Off: no tactical sprint, and its animations never play. |
 | Slide: Enabled | `[Slide] bEnabled` | **OFF by default.** Off: no slide, and its animations never play. |
 | Fire charged shot on full charge | `[FusionCharge] bEnabled` | **OFF by default.** On: a weapon with *Hold input to power* fires by itself at full charge (its *Full power seconds*), and letting go before that cancels the charge. The charged animation and the shot are still yours. |
@@ -1399,7 +1462,7 @@ Your players can enable or disable some of these features in MWB's pages of the 
 
 MWB writes everything that it reads, and every problem that it finds, to `MWB.log` (`Documents\My Games\Fallout4\F4SE`). While testing,
 enable *Detailed log* in the *Debug* page of Dear Modding UI (or `bVerboseLog=true` in `MWB.ini`) to also log everything that happens in
-game: shells and rounds loaded, sprint and ADS transitions, tactical reloads, weapon actions, slide lock, fire mode switches, the ammo
+game: shells and rounds loaded, sprint and ADS transitions, tactical reloads, weapon actions, slide lock, weapon mode switches, the ammo
 check display, breath held, arm animations, ammo fired, items used and spells cast.
 
 MWB's pages in Dear Modding UI, category *For mod authors*, show the same in game:
@@ -1423,11 +1486,13 @@ MWB's pages in Dear Modding UI, category *For mod authors*, show the same in gam
 | Aiming in or out snaps to a quick broken pose. | With `aimDownSight` on, both `WPNAimDownSightIn.hkx` and `WPNAimDownSightOut.hkx` must be in the weapon's animation folder. With `bVerboseLog=true`, the log says which animation played without an animation. |
 | Aiming during a reload shows a broken pose. | A matching sighted animation is missing (see [Sighted reload](#sighted-reload)). |
 | The slide lock doesn't move anything. | Check the bone names: with `bVerboseLog=true`, the log lists the weapon's bones and the ones your entry found. |
-| The fire mode hotkey does nothing. | The player must be in first person, the weapon needs `fireModeSwitch` in its entry, and `Modern Weapon Behavior.esp` must be active. The log says why a switch was refused. |
-| The weapon switches to automatic but shows a broken pose when firing. | The automatic firing animations are missing (see [Fire mode switch](#fire-mode-switch)). |
+| The weapon mode hotkey does nothing. | The log says why a switch was refused, and which condition of `when` didn't pass. |
+| The weapon shows a broken pose when it switches mode. | `WPNSwitchWeaponMode.hkx` is missing from the folder of that camera. Add it, or set its key in `animation` to `false` (see [How the animation works](#how-the-animation-works)). |
+| `"fireModeSwitch" no longer exists` in the log. | It was replaced by the [weapon mode switch](#weapon-mode-switch). The rest of the entry still counts. |
+| The weapon switches to automatic but shows a broken pose when firing. | The automatic firing animations are missing (see [Weapon mode switch](#weapon-mode-switch)). |
 | An annotation does nothing. | Check the editor ID in the log (unknown IDs are reported). |
 | The ammo check display points at the HUD's ammo counter instead of the magazine. | The weapon has no node named like its `bone` (default `WeaponMagazine`), or the node is off the screen while the animation plays. Set `bone` to a node of your weapon's model or skeleton that the animation shows. With `bVerboseLog=true`, the log says which name it looked for and where it was. |
-| A fire mode pose doesn't move anything. | Check the bone names, as for the slide lock: with `bVerboseLog=true`, the log lists the weapon's bones and the ones your entry found. `Modern Weapon Behavior.esp` must be active, and *Fire mode switch* on. |
+| The `bones` of a mode don't move. | Check the bone names, as for the slide lock: with `bVerboseLog=true`, the log lists the weapon's bones and the ones your entry found. |
 | My revolver (or another weapon without a chamber) gets an extra round on reloads. | Give it an [exclusion](#exclusions) with `bulletInChamber`. |
 | A weapon has a feature it shouldn't. | An [exclusion](#exclusions) takes it away, whatever entry turns it on. |
 | An animation replacement doesn't play. | Is the rule in `MWB.log` (`Animation replacements: N rule(s)`, and a warning for a bad rule)? Is `replace` the name of the file the weapon really plays? Is the file under the right `Animations` folder for the person you are testing? With `bVerboseLog=true`, the log says which file each animation played. The *Animation Replacer* page shows which condition fails. |

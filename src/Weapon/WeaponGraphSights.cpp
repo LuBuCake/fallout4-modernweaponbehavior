@@ -13,17 +13,30 @@
 */
 
 #include "WeaponGraphSights.h"
+#include "Core/EquippedWeapon.h"
 #include "Core/GunState.h"
 #include "Hooks/AnimationEventHook.h"
 #include "Settings/Settings.h"
+#include "WeaponGraphEvent.h"
 
 namespace
 {
+    using Clock = std::chrono::steady_clock;
+
+    constexpr auto RepeatDelay = std::chrono::milliseconds{ 500 };
+
+    struct SeenWeapon
+    {
+        RE::BSTSmartPointer<RE::TBO_InstanceData> Instance;
+        std::vector<std::uint64_t>                Graphs;
+    };
+
     std::atomic<const void*> PlayerManager{ nullptr };
     std::atomic<bool>        Resend{ false };
     bool                     Sent{ false };
-    const void*              SeenDependents{ nullptr };
-    std::uint32_t            SeenDependentCount{ 0 };
+    SeenWeapon               Seen;
+
+    std::optional<Clock::time_point> RepeatAt;
 
     [[nodiscard]] bool TagIs(const RE::BSFixedString& Tag, std::string_view Name)
     {
@@ -47,6 +60,24 @@ namespace
         const auto State = Core::GetGunState(Player);
 
         return State == RE::GUN_STATE::kSighted || State == RE::GUN_STATE::kFireSighted;
+    }
+
+    [[nodiscard]] bool WeaponChanged(RE::PlayerCharacter* Player)
+    {
+        std::optional<Core::EquippedWeapon> Weapon;
+
+        if (!Core::TryGetEquippedWeapon(Player, Weapon))
+            return false;
+
+        const auto Instance = Weapon ? Weapon->Instance : nullptr;
+        auto       Graphs = WeaponGraphEvent::Graphs(Player);
+
+        if (Seen.Instance.get() == Instance && Seen.Graphs == Graphs)
+            return false;
+
+        Seen = { .Instance = RE::BSTSmartPointer<RE::TBO_InstanceData>{ Instance }, .Graphs = std::move(Graphs) };
+
+        return true;
     }
 }
 
@@ -84,13 +115,20 @@ namespace WeaponGraphSights
 
         PlayerManager = Manager.get();
 
-        const auto& Dependents = Manager->subManagers;
-        const bool  DependentsChanged = Dependents.data() != SeenDependents || Dependents.size() != SeenDependentCount;
-        SeenDependents = Dependents.data();
-        SeenDependentCount = Dependents.size();
-
+        const auto Now = Clock::now();
         const bool Sighted = InSights(Player);
-        const bool Again = Resend.exchange(false) || DependentsChanged;
+        const bool Changed = WeaponChanged(Player);
+        const bool Repeat = RepeatAt && Now >= *RepeatAt;
+        const bool Again = Resend.exchange(false) || Changed || Repeat;
+
+        if (Changed)
+            RepeatAt = Now + RepeatDelay;
+        else if (Repeat)
+            RepeatAt.reset();
+
+        if (Changed && Settings::VerboseLog())
+            REX::INFO("Weapon graph sights: weapon or graphs changed, gun state {}, {} graph(s), weapon graph {:X}", std::to_underlying(Core::GetGunState(Player)), Seen.Graphs.size(),
+                Seen.Graphs.size() > 1 ? Seen.Graphs[1] : 0);
 
         if (Sighted == Sent && !(Sighted && Again))
             return;
@@ -103,7 +141,7 @@ namespace WeaponGraphSights
 
         if (Settings::VerboseLog())
             REX::INFO("Weapon graph sights: {} sent to the weapon's graph ({} dependent graph manager(s))", Sighted ? "sightedStateEnter" : "sightedStateExit",
-                Dependents.size());
+                Manager->subManagers.size());
     }
 
     void Reset()
@@ -111,7 +149,7 @@ namespace WeaponGraphSights
         PlayerManager = nullptr;
         Resend = false;
         Sent = false;
-        SeenDependents = nullptr;
-        SeenDependentCount = 0;
+        Seen = {};
+        RepeatAt.reset();
     }
 }

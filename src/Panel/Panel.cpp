@@ -14,6 +14,7 @@
 
 #include "Panel.h"
 #include "Common.h"
+#include "Movement/Lean.h"
 #include "Papyrus/Papyrus.h"
 #include "Settings/Settings.h"
 
@@ -81,13 +82,9 @@ namespace
         return Panel::Registered(Which.Key, Which.English, Host().AbiMinor() >= RegistrationAbiMinor);
     }
 
-    void Committed(Option Which)
+    void Committed()
     {
         Settings::Save();
-
-        if (Which == Option::FireModeSwitch && Settings::FireModeSwitchPending())
-            (void)Host().PostNotification(DMUI_STATUS_SEVERITY_INFO,
-                Tr("Toast_FireModeRestart", "The fire mode switch will change the next time you start the game.").c_str(), 4000);
     }
 
     [[nodiscard]] std::function<bool()> EnabledBy(const std::optional<Option>& Parent)
@@ -115,13 +112,13 @@ namespace
                     Settings::SetToggle(Which, Value);
                     return Settings::GetToggle(Which);
                 }),
-            .applyTiming = Which == Option::FireModeSwitch ? dmui::SettingApplyTiming::kNextLaunch : dmui::SettingApplyTiming::kImmediate,
+            .applyTiming = dmui::SettingApplyTiming::kImmediate,
             .isEnabled = EnabledBy(Text.Parent),
             .isModified = [Which] { return Settings::GetToggle(Which) != Settings::DefaultToggle(Which); },
-            .onEdit = [Which](const dmui::SettingEditEvent& Edit)
+            .onEdit = [](const dmui::SettingEditEvent& Edit)
             {
                 if (Edit.completed)
-                    Committed(Which);
+                    Committed();
             },
         };
     }
@@ -151,10 +148,10 @@ namespace
             .applyTiming = dmui::SettingApplyTiming::kImmediate,
             .isEnabled = EnabledBy(Text.Parent),
             .isModified = [Which] { return std::abs(Settings::GetNumber(Which) - Settings::DefaultNumber(Which)) > 0.001f; },
-            .onEdit = [Which](const dmui::SettingEditEvent& Edit)
+            .onEdit = [](const dmui::SettingEditEvent& Edit)
             {
                 if (Edit.completed)
-                    Committed(Which);
+                    Committed();
             },
         };
     }
@@ -178,18 +175,10 @@ namespace
                             Loc("Option_ManualReload_Info",
                                 "Your weapon only reloads when you press the reload button. Pulling the trigger on an empty magazine plays the dry fire sound instead."),
                             std::nullopt } } } } },
-            { "weapons", Loc("Page_Weapons", "Weapons"), Loc("Page_Weapons_Summary", "Slide lock, fire mode switch, weapon inertia, wall proximity, hit reaction, vanilla weapon movement, aiming and combat."), "gun",
+            { "weapons", Loc("Page_Weapons", "Weapons"), Loc("Page_Weapons_Summary", "Slide lock, weapon inertia, wall proximity, hit reaction, vanilla weapon movement, aiming and combat."), "gun",
                 { { "weapon", Loc("Group_Weapon", "Weapon"),
                       { { Option::SlideLock, "slide-lock", Loc("Option_SlideLock", "Slide lock"),
                             Loc("Option_SlideLock_Info", "The slide or bolt stays back when the magazine is empty. It only works with weapons whose mods set it up."), std::nullopt },
-                          { Option::FireModeSwitch, "fire-mode-switch", Loc("Option_FireModeSwitch", "Fire mode switch"),
-                              Loc("Option_FireModeSwitch_Info",
-                                  "Lets you switch the equipped weapon between automatic and semi-automatic. Your choice is kept in the save. If you turn this off, loading a save restores the original mode of every weapon. Takes effect the next time you start the game."),
-                              std::nullopt },
-                          { Option::FireModeEveryGun, "fire-mode-every-gun", Loc("Option_FireModeEveryGun", "Fire mode switch on every gun (experimental)"),
-                              Loc("Option_FireModeEveryGun_Info",
-                                  "Lets you switch the fire mode of guns that don't support it. The switch is instant and has no animation, with a limit of one every half second. This is experimental, so use it at your own risk."),
-                              Option::FireModeSwitch },
                           { Option::FullEquipOnSwitch, "full-equip", Loc("Option_FullEquipOnSwitch", "Full equip on weapon switch"),
                               Loc("Option_FullEquipOnSwitch_Info", "Switching from one weapon to another plays the full equip animation instead of the quick one."),
                               std::nullopt } } },
@@ -225,6 +214,8 @@ namespace
                                 Loc("Option_WallProximityDistance_Info", "Your weapon starts to pull back when the muzzle is this close to a wall. The length of the weapon is measured on its own."), Option::WallProximity },
                             { Option::WallProximityPullBack, "wall-proximity-pull-back", Loc("Option_WallProximityPullBack", "Pull back"),
                                 Loc("Option_WallProximityPullBack_Info", "How far back your weapon can go. If it goes too far, you may see where the arms end."), Option::WallProximity },
+                            { Option::WallProximityCrouched, "wall-proximity-crouched", Loc("Option_WallProximityCrouched", "Pull back while crouched"),
+                                Loc("Option_WallProximityCrouched_Info", "How far back your weapon stays while crouched, as a part of Pull back. At 0.30, it stays at 30% of it and only goes further back when a wall would push it past that. 0 turns this part off."), Option::WallProximity },
                             { Option::WallProximityRaise, "wall-proximity-raise", Loc("Option_WallProximityRaise", "Raise or lower"),
                                 Loc("Option_WallProximityRaise_Info", "How many degrees your weapon turns up (above 0) or down (below 0) when you are very close."), Option::WallProximity },
                             { Option::WallProximityTurn, "wall-proximity-turn", Loc("Option_WallProximityTurn", "Turn to the side"),
@@ -316,7 +307,7 @@ namespace
                             { Option::SemiAutoHold, "semi-auto-hold", Loc("Option_SemiAutoHold", "Hold to fire semi-automatic"),
                                 Loc("Option_SemiAutoHold_Info", "Semi-automatic guns keep firing while you hold the trigger, so you don't have to press it for every shot."),
                                 std::nullopt } } } } },
-            { "movement", Loc("Page_Movement", "Movement"), Loc("Page_Movement_Summary", "Tactical sprint, slide, crouch collision and the sprint camera."), "person-simple-run",
+            { "movement", Loc("Page_Movement", "Movement"), Loc("Page_Movement_Summary", "Tactical sprint, slide, lean, crouch collision and the sprint camera."), "person-simple-run",
                 { { "tactical-sprint", Loc("Group_TacticalSprint", "Tactical sprint"),
                       { { Option::TacticalSprint, "tactical-sprint", Loc("Option_TacticalSprint", "Tactical sprint"),
                             Loc("Option_TacticalSprint_Info",
@@ -358,6 +349,21 @@ namespace
                             { Option::SlideSteerResistance, "slide-steer-resistance", Loc("Option_SlideSteerResistance", "Steering resistance"),
                                 Loc("Option_SlideSteerResistance_Info", "How hard it is to steer the slide left and right. 0 turns immediately and 1 keeps the direction that you started in."),
                                 Option::Slide } } },
+                    { "lean", Loc("Group_Lean", "Lean"),
+                        { { Option::Lean, "lean", Loc("Option_Lean", "Lean"),
+                              Loc("Option_Lean_Info", "Lets you lean to the left and to the right with the Lean left and Lean right hotkeys, in first person, third person and Power Armor. Sprinting ends the lean, and walls limit how far you can go."), std::nullopt },
+                            { Option::LeanToggle, "lean-toggle", Loc("Option_LeanToggle", "Press to toggle"),
+                                Loc("Option_LeanToggle_Info", "Press the hotkey once to lean and again to go back, instead of holding it."), Option::Lean },
+                            { Option::LeanAutomatic, "lean-automatic", Loc("Option_LeanAutomatic", "Lean automatically while aiming"),
+                                Loc("Option_LeanAutomatic_Info", "Aiming a gun when something is right in front of you leans to the side that has a clear view, similar to vanilla. The hotkeys still work and come first."), Option::Lean },
+                            { Option::LeanReplacesVanilla, "lean-replaces-vanilla", Loc("Option_LeanReplacesVanilla", "Turn off the vanilla lean"),
+                                Loc("Option_LeanReplacesVanilla_Info", "Stops the vanilla lean, which moves your character to the side when you aim next to a corner. Your character can still rise to aim over low cover while crouched."), Option::Lean },
+                            { Option::LeanDistance, "lean-distance", Loc("Option_LeanDistance", "Distance"),
+                                Loc("Option_LeanDistance_Info", "How far to the side you can lean."), Option::Lean },
+                            { Option::LeanAngle, "lean-angle", Loc("Option_LeanAngle", "Camera tilt"),
+                                Loc("Option_LeanAngle_Info", "How many degrees the camera tilts in first person. 0 keeps it straight."), Option::Lean },
+                            { Option::LeanSmoothness, "lean-smoothness", Loc("Option_LeanSmoothness", "Smoothness"),
+                                Loc("Option_LeanSmoothness_Info", "0 makes the lean quick, and 1 makes it slow and smooth."), Option::Lean } } },
                     { "crouch", Loc("Group_Crouch", "Crouching"),
                         { { Option::CrouchCollision, "crouch-collision", Loc("Option_CrouchCollision", "Crouch collision"),
                               Loc("Option_CrouchCollision_Info",
@@ -465,16 +471,21 @@ namespace
         (void)Client.DrawLinkRow("links", Links);
     }
 
-    void AddHotkey(const char* ID, const Panel::Text& Label, bool (*Run)())
+    void AddHeldHotkey(const char* ID, const Panel::Text& Label, std::function<void(bool)> Run)
     {
-        const auto Added = Host().AddHotkeyAction(ID, Tr(Label).c_str(), "none", [Run](bool Pressed)
-        {
-            if (Pressed)
-                (void)Run();
-        }, DMUI_HOTKEY_CONTEXT_GAMEPLAY_UNOBSTRUCTED);
+        const auto Added = Host().AddHotkeyAction(ID, Tr(Label).c_str(), "none", std::move(Run), DMUI_HOTKEY_CONTEXT_GAMEPLAY_UNOBSTRUCTED);
 
         if (!Added)
             REX::WARN("Panel: cannot register the hotkey {} ({})", ID, DMUI_ResultToString(Host().LastResult()));
+    }
+
+    void AddHotkey(const char* ID, const Panel::Text& Label, bool (*Run)())
+    {
+        AddHeldHotkey(ID, Label, [Run](bool Pressed)
+        {
+            if (Pressed)
+                (void)Run();
+        });
     }
 }
 
@@ -532,8 +543,10 @@ namespace Panel
 
         AddHotkey("mwb.inspect", Loc("Hotkey_Inspect", "Inspect weapon"), &Papyrus::Inspect);
         AddHotkey("mwb.ammo-check", Loc("Hotkey_AmmoCheck", "Check ammo"), &Papyrus::AmmoCheck);
-        AddHotkey("mwb.switch-fire-mode", Loc("Hotkey_SwitchFireMode", "Switch fire mode"), &Papyrus::SwitchFireMode);
+        AddHotkey("mwb.switch-fire-mode", Loc("Hotkey_SwitchWeaponMode", "Switch weapon mode"), &Papyrus::SwitchWeaponMode);
         AddHotkey("mwb.lower-weapon", Loc("Hotkey_LowerWeapon", "Lower / raise weapon"), &Papyrus::ToggleLowerWeapon);
+        AddHeldHotkey("mwb.lean-left", Loc("Hotkey_LeanLeft", "Lean left"), &Lean::LeftButton);
+        AddHeldHotkey("mwb.lean-right", Loc("Hotkey_LeanRight", "Lean right"), &Lean::RightButton);
 
         RegisterOverlay(Client);
 

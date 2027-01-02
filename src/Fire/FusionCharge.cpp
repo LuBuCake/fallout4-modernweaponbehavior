@@ -103,27 +103,34 @@ namespace
         SwallowRelease = false;
     }
 
-    void Cancel(RE::PlayerCharacter* Player, float Share)
+    [[nodiscard]] std::optional<std::string_view> SendCancel(RE::PlayerCharacter* Player)
     {
-        if (!Player)
-            return;
-
         const auto State = Core::GetGunState(Player);
         const bool Sighted = State == RE::GUN_STATE::kSighted || State == RE::GUN_STATE::kFireSighted;
 
         for (const auto Name : Sighted ? SightedCancelEvents : ReadyCancelEvents)
         {
             if (Player->NotifyAnimationGraphImpl(RE::BSFixedString{ Name }))
-            {
-                if (Settings::VerboseLog())
-                    REX::INFO("Fusion charge: released at {:.0f}%, charge cancelled with {} ({})", Share * 100.0f, Name, Sighted ? "aiming" : "from the hip");
-
-                return;
-            }
+                return Name;
         }
 
-        REX::WARN("Fusion charge: released at {:.0f}%, but the graph refused every cancel event ({}); the weapon may stay charging until the next shot",
-            Share * 100.0f, Sighted ? "aiming" : "from the hip");
+        return std::nullopt;
+    }
+
+    void Cancel(RE::PlayerCharacter* Player, float Share)
+    {
+        if (!Player)
+            return;
+
+        if (const auto Name = SendCancel(Player))
+        {
+            if (Settings::VerboseLog())
+                REX::INFO("Fusion charge: released at {:.0f}%, charge cancelled with {}", Share * 100.0f, *Name);
+
+            return;
+        }
+
+        REX::WARN("Fusion charge: released at {:.0f}%, but the graph refused every cancel event; the weapon may stay charging until the next shot", Share * 100.0f);
     }
 
     void OnHeld(RE::AttackBlockHandler& Handler, const RE::ButtonEvent& Event, const Hooks::AttackTrigger& Trigger, Hooks::AttackButtonFunction Forward)
@@ -309,6 +316,13 @@ namespace FusionCharge
         {
             Clip->ChargeWindow = true;
         }
+    }
+
+    void Abort(RE::PlayerCharacter* Player)
+    {
+        const auto Name = SendCancel(Player);
+        Reset();
+        REX::INFO("Fusion charge: charge cut short with {}", Name.value_or("no event, the graph refused them all"sv));
     }
 
     void Reset()

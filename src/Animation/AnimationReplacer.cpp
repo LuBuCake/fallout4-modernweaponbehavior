@@ -15,9 +15,6 @@
 #include "AnimationReplacer.h"
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
-#include "Core/GunState.h"
-#include "Sprint/Slide.h"
-#include "Sprint/TacticalSprint.h"
 #include "Settings/Settings.h"
 
 #include "Hooks/ClipGeneratorHook.h"
@@ -98,20 +95,6 @@ namespace
     std::unordered_set<std::string>                           BlendStems;
     std::atomic<bool>                                         Ready{ false };
 
-    struct StateCache
-    {
-        std::unordered_map<const void*, std::size_t>     Index;
-        std::vector<const RE::BGSPerk*>                  Perks;
-        std::vector<const RE::EffectSetting*>            Effects;
-        std::vector<const RE::TESForm*>                  Forms;
-        std::unique_ptr<std::atomic<std::uint8_t>[]>     PerkRanks;
-        std::unique_ptr<std::atomic<bool>[]>             EffectsActive;
-        std::unique_ptr<std::atomic<bool>[]>             FormsPass;
-        bool                                             WantsReserve{ false };
-        std::atomic<std::int64_t>                        Reserve{ -1 };
-    };
-
-    StateCache Cached;
     std::atomic<void*>                                        Manager{ nullptr };
 
     struct RunningClip
@@ -257,37 +240,6 @@ namespace
         return Index;
     }
 
-    template <class T>
-    void CacheForm(std::vector<const T*>& List, const T* Form)
-    {
-        if (Cached.Index.contains(Form))
-            return;
-
-        Cached.Index.emplace(Form, List.size());
-        List.push_back(Form);
-    }
-
-    void CacheConditions(const WeaponConfig::AnimationConditions& When)
-    {
-        for (const auto& Check : When.Perks)
-            CacheForm(Cached.Perks, Check.Perk);
-
-        for (const auto Effect : When.MagicEffects)
-            CacheForm(Cached.Effects, Effect);
-
-        for (const auto Form : When.ConditionForms)
-            CacheForm(Cached.Forms, Form);
-
-        if (!When.ReserveAmmo.empty())
-            Cached.WantsReserve = true;
-
-        for (const auto& Block : When.AnyOf)
-            CacheConditions(Block);
-
-        for (const auto& Block : When.NoneOf)
-            CacheConditions(Block);
-    }
-
     void Build()
     {
         const auto& Rules = WeaponConfig::AnimationRules();
@@ -320,13 +272,7 @@ namespace
 
             if (Rule.RecheckWhilePlaying || Rule.BlendSeconds.value_or(0.0f) > 0.0f)
                 BlendStems.insert(Rule.Clip);
-
-            CacheConditions(Rule.When);
         }
-
-        Cached.PerkRanks = std::make_unique<std::atomic<std::uint8_t>[]>(Cached.Perks.size());
-        Cached.EffectsActive = std::make_unique<std::atomic<bool>[]>(Cached.Effects.size());
-        Cached.FormsPass = std::make_unique<std::atomic<bool>[]>(Cached.Forms.size());
     }
 
     [[nodiscard]] std::size_t FirstVariant(const WeaponConfig::AnimationRule& Rule, std::size_t RuleIndex)
@@ -479,11 +425,6 @@ namespace
         return { .Actor = static_cast<RE::Actor*>(const_cast<void*>(Found)) };
     }
 
-    [[nodiscard]] bool ActorHas(const RE::Actor& Actor, const RE::BGSKeyword* Keyword)
-    {
-        return Actor.HasKeyword(Keyword) || (Actor.race && Actor.race->HasKeyword(Keyword));
-    }
-
     [[nodiscard]] bool GraphAllows(const WeaponConfig::AnimationRule& Rule, std::size_t File)
     {
         return (Rule.Graphs & Replacements[File].Graph) != 0;
@@ -502,257 +443,14 @@ namespace
         std::ptrdiff_t Current{ NoRule };
     };
 
-    constexpr std::uint16_t SprintingMoveBit = 0x100;
-    constexpr float         MoveInputDeadZone = 0.1f;
-    constexpr float         DirectionThreshold = 0.25f;
-
-    [[nodiscard]] const RE::TESAmmo* CurrentAmmo(const Core::EquippedWeapon& Weapon)
-    {
-        if (Weapon.Data && Weapon.Data->ammo)
-            return Weapon.Data->ammo;
-
-        if (Weapon.Instance && Weapon.Instance->ammo)
-            return Weapon.Instance->ammo;
-
-        return Weapon.Base->weaponData.ammo;
-    }
-
-    [[nodiscard]] std::int64_t ReserveOf(RE::PlayerCharacter* Player)
-    {
-        const auto Weapon = Core::GetEquippedWeapon(Player);
-
-        if (!Weapon || !Weapon->Base)
-            return -1;
-
-        const auto Ammo = const_cast<RE::TESAmmo*>(CurrentAmmo(*Weapon));
-
-        if (!Ammo)
-            return -1;
-
-        std::uint32_t OwnedIncludingLoaded = 0;
-        Player->GetItemCount(OwnedIncludingLoaded, Ammo, false);
-
-        const auto Loaded = Weapon->Data ? static_cast<std::int64_t>(Weapon->Data->ammoCount) : 0;
-
-        return (std::max)(static_cast<std::int64_t>(OwnedIncludingLoaded) - Loaded, std::int64_t{ 0 });
-    }
-
     [[nodiscard]] Core::EquippedWeapon Held(const std::optional<Core::EquippedWeapon>& Equipped)
     {
         return Equipped && Equipped->Base ? *Equipped : Core::EquippedWeapon{};
     }
 
-    [[nodiscard]] bool Matches(const std::optional<bool>& Wanted, bool Actual)
-    {
-        return !Wanted || *Wanted == Actual;
-    }
-
-    [[nodiscard]] std::optional<std::size_t> CachedIndex(const void* Form)
-    {
-        const auto Found = Cached.Index.find(Form);
-
-        return Found != Cached.Index.end() ? std::optional{ Found->second } : std::nullopt;
-    }
-
-    [[nodiscard]] std::uint8_t MoveDirections(const RE::NiPoint2& Input)
-    {
-        namespace Direction = WeaponConfig::MovementDirection;
-
-        std::uint8_t Bits = 0;
-
-        if (Input.y > DirectionThreshold)
-            Bits |= Direction::Forward;
-
-        if (Input.y < -DirectionThreshold)
-            Bits |= Direction::Backward;
-
-        if (Input.x > DirectionThreshold)
-            Bits |= Direction::Right;
-
-        if (Input.x < -DirectionThreshold)
-            Bits |= Direction::Left;
-
-        return Bits;
-    }
-
-    [[nodiscard]] bool GraphVariableHolds(RE::Actor& Actor, const WeaponConfig::GraphVariableCheck& Check)
-    {
-        using WeaponConfig::GraphVariableType;
-
-        switch (Check.Type)
-        {
-        case GraphVariableType::Bool:
-        {
-            bool Value = false;
-            return Actor.GetGraphVariableImplBool(Check.Name, Value) && Value == Check.IsTrue.value_or(true);
-        }
-        case GraphVariableType::Int:
-        {
-            std::int32_t Value = 0;
-            return Actor.GetGraphVariableImplInt(Check.Name, Value) && WeaponConfig::Compare(Value, Check.Checks);
-        }
-        case GraphVariableType::Float:
-        {
-            float Value = 0.0f;
-            return Actor.GetGraphVariableImplFloat(Check.Name, Value) && WeaponConfig::Compare(Value, Check.Checks);
-        }
-        }
-
-        return false;
-    }
-
-    [[nodiscard]] bool WeaponHolds(const WeaponConfig::AnimationConditions& When, const Core::EquippedWeapon& Weapon)
-    {
-        if (!Weapon.Base)
-            return When.WeaponKeywords.empty() && When.LoadedAmmo.empty() && When.MagazinePercent.empty() && When.ReserveAmmo.empty() &&
-                   When.AmmoTypes.empty() && !When.Automatic;
-
-        for (const auto Keyword : When.WeaponKeywords)
-        {
-            if (!Weapon.Base->HasKeyword(Keyword, Weapon.Instance))
-                return false;
-        }
-
-        for (const auto Keyword : When.NotWeaponKeywords)
-        {
-            if (Weapon.Base->HasKeyword(Keyword, Weapon.Instance))
-                return false;
-        }
-
-        if (!When.LoadedAmmo.empty() && (!Weapon.Data || !WeaponConfig::Compare(Weapon.Data->ammoCount, When.LoadedAmmo)))
-            return false;
-
-        if (!When.MagazinePercent.empty())
-        {
-            const auto Capacity = Weapon.Instance ? Weapon.Instance->ammoCapacity : Weapon.Base->weaponData.ammoCapacity;
-
-            if (!Weapon.Data || Capacity == 0)
-                return false;
-
-            const auto Percent = 100.0 * static_cast<double>(Weapon.Data->ammoCount) / static_cast<double>(Capacity);
-
-            if (!WeaponConfig::Compare(Percent, When.MagazinePercent))
-                return false;
-        }
-
-        if (!When.ReserveAmmo.empty())
-        {
-            const auto Reserve = Cached.Reserve.load(std::memory_order_relaxed);
-
-            if (Reserve < 0 || !WeaponConfig::Compare(static_cast<double>(Reserve), When.ReserveAmmo))
-                return false;
-        }
-
-        if (!When.AmmoTypes.empty() && std::ranges::find(When.AmmoTypes, CurrentAmmo(Weapon)) == When.AmmoTypes.end())
-            return false;
-
-        if (When.Automatic)
-        {
-            const auto& Data = Weapon.Instance ? *Weapon.Instance : Weapon.Base->weaponData;
-
-            if (Data.flags.any(RE::WEAPON_FLAGS::kAutomatic) != *When.Automatic)
-                return false;
-        }
-
-        return true;
-    }
-
-    [[nodiscard]] bool ActorHolds(const WeaponConfig::AnimationConditions& When, RE::Actor& Actor)
-    {
-        for (const auto Keyword : When.ActorKeywords)
-        {
-            if (!ActorHas(Actor, Keyword))
-                return false;
-        }
-
-        for (const auto Keyword : When.NotActorKeywords)
-        {
-            if (ActorHas(Actor, Keyword))
-                return false;
-        }
-
-        if (When.Aiming)
-        {
-            const auto State = Core::GetGunState(&Actor);
-
-            if ((State == RE::GUN_STATE::kSighted || State == RE::GUN_STATE::kFireSighted) != *When.Aiming)
-                return false;
-        }
-
-        if (!Matches(When.Sprinting, (static_cast<std::uint16_t>(Actor.moveMode) & SprintingMoveBit) != 0) ||
-            !Matches(When.TacticalSprinting, TacticalSprint::Active()) || !Matches(When.Sliding, Slide::Active()) ||
-            !Matches(When.Jumping, Actor.IsJumping()) ||
-            !Matches(When.Swimming, Actor.IsSwimming()) || !Matches(When.InCombat, Actor.IsInCombat()))
-            return false;
-
-        if (When.Sneaking && Actor.IsSneaking() != *When.Sneaking)
-            return false;
-
-        if (When.Moving || When.Directions)
-        {
-            const auto       Controls = RE::PlayerControls::GetSingleton();
-            const RE::NiPoint2 Input = Controls ? Controls->data.moveInputVec : RE::NiPoint2{};
-
-            if (!Matches(When.Moving, Input.x * Input.x + Input.y * Input.y > MoveInputDeadZone * MoveInputDeadZone))
-                return false;
-
-            if (When.Directions && (MoveDirections(Input) & When.Directions) == 0)
-                return false;
-        }
-
-        for (const auto& Check : When.Perks)
-        {
-            const auto Index = CachedIndex(Check.Perk);
-
-            if (!Index || Cached.PerkRanks[*Index].load(std::memory_order_relaxed) < Check.MinimumRank)
-                return false;
-        }
-
-        for (const auto Effect : When.MagicEffects)
-        {
-            const auto Index = CachedIndex(Effect);
-
-            if (!Index || !Cached.EffectsActive[*Index].load(std::memory_order_relaxed))
-                return false;
-        }
-
-        for (const auto& Check : When.ActorValues)
-        {
-            if (!WeaponConfig::Compare(Actor.GetActorValue(*Check.Value), Check.Checks))
-                return false;
-        }
-
-        for (const auto& Check : When.GraphVariables)
-        {
-            if (!GraphVariableHolds(Actor, Check))
-                return false;
-        }
-
-        for (const auto Form : When.ConditionForms)
-        {
-            const auto Index = CachedIndex(Form);
-
-            if (!Index || !Cached.FormsPass[*Index].load(std::memory_order_relaxed))
-                return false;
-        }
-
-        return true;
-    }
-
-    [[nodiscard]] bool Holds(const WeaponConfig::AnimationConditions& When, RE::Actor& Actor, const Core::EquippedWeapon& Weapon)
-    {
-        if (!WeaponHolds(When, Weapon) || !ActorHolds(When, Actor))
-            return false;
-
-        if (!When.AnyOf.empty() && std::ranges::none_of(When.AnyOf, [&](const WeaponConfig::AnimationConditions& Block) { return Holds(Block, Actor, Weapon); }))
-            return false;
-
-        return std::ranges::none_of(When.NoneOf, [&](const WeaponConfig::AnimationConditions& Block) { return Holds(Block, Actor, Weapon); });
-    }
-
     [[nodiscard]] bool Passes(const WeaponConfig::AnimationRule& Rule, const Owner& Who, const Core::EquippedWeapon& Weapon, const ChanceRoll& Roll)
     {
-        if (!Holds(Rule.When, *Who.Actor, Weapon))
+        if (!Conditions::Holds(Rule.When, *Who.Actor, Weapon))
             return false;
 
         if (!Rule.Chance)
@@ -789,190 +487,6 @@ namespace
         const std::scoped_lock Guard{ PlayLock };
 
         Plays[Stem] = { .File = File ? *File : std::string{}, .Where = Rule ? Rule->Where : std::string{}, .When = std::chrono::steady_clock::now() };
-    }
-
-    using Conditions = WeaponConfig::AnimationConditions;
-    using AnimationReplacer::ConditionLine;
-
-    [[nodiscard]] std::string FormText(const RE::TESForm* Form)
-    {
-        if (!Form)
-            return "?";
-
-        if (const auto EditorID = Form->GetFormEditorID(); EditorID && *EditorID)
-            return EditorID;
-
-        if (const auto Name = RE::TESFullName::GetFullName(*Form); !Name.empty())
-            return std::string{ Name };
-
-        return std::format("{:08X}", Form->GetFormID());
-    }
-
-    [[nodiscard]] std::string ComparisonText(const std::vector<WeaponConfig::Comparison>& Checks)
-    {
-        std::string Text;
-
-        for (const auto& Check : Checks)
-        {
-            if (!Text.empty())
-                Text += " and ";
-
-            switch (Check.Operator)
-            {
-            case WeaponConfig::Comparison::Kind::Less:
-                Text += "< ";
-                break;
-            case WeaponConfig::Comparison::Kind::LessOrEqual:
-                Text += "<= ";
-                break;
-            case WeaponConfig::Comparison::Kind::Equal:
-                Text += "= ";
-                break;
-            case WeaponConfig::Comparison::Kind::GreaterOrEqual:
-                Text += ">= ";
-                break;
-            case WeaponConfig::Comparison::Kind::Greater:
-                Text += "> ";
-                break;
-            }
-
-            Text += std::format("{:g}", Check.Value);
-        }
-
-        return Text;
-    }
-
-    [[nodiscard]] std::string DirectionText(std::uint8_t Directions)
-    {
-        constexpr std::array<std::pair<std::uint8_t, std::string_view>, 4> Names{ {
-            { WeaponConfig::MovementDirection::Forward, "forward" },
-            { WeaponConfig::MovementDirection::Backward, "backward" },
-            { WeaponConfig::MovementDirection::Left, "left" },
-            { WeaponConfig::MovementDirection::Right, "right" },
-        } };
-
-        std::string Text;
-
-        for (const auto& [Bit, Name] : Names)
-        {
-            if ((Directions & Bit) == 0)
-                continue;
-
-            if (!Text.empty())
-                Text += ", ";
-
-            Text += Name;
-        }
-
-        return Text;
-    }
-
-    void ExplainInto(const Conditions& When, RE::Actor& Actor, const Core::EquippedWeapon& Weapon, std::uint32_t Depth, std::vector<ConditionLine>& Out)
-    {
-        const auto Add = [&](std::string Label, const auto& Set)
-        {
-            Conditions One;
-            Set(One);
-            Out.push_back({ .Label = std::move(Label), .Holds = Holds(One, Actor, Weapon), .Depth = Depth });
-        };
-
-        const auto AddFlag = [&](std::string_view Key, const std::optional<bool>& Wanted, std::optional<bool> Conditions::* Field)
-        {
-            if (Wanted)
-                Add(std::format("{}: {}", Key, *Wanted), [&](Conditions& One) { One.*Field = Wanted; });
-        };
-
-        for (const auto Keyword : When.WeaponKeywords)
-            Add("weapon has keyword " + FormText(Keyword), [&](Conditions& One) { One.WeaponKeywords = { Keyword }; });
-
-        for (const auto Keyword : When.NotWeaponKeywords)
-            Add("weapon does not have keyword " + FormText(Keyword), [&](Conditions& One) { One.NotWeaponKeywords = { Keyword }; });
-
-        for (const auto Keyword : When.ActorKeywords)
-            Add("actor has keyword " + FormText(Keyword), [&](Conditions& One) { One.ActorKeywords = { Keyword }; });
-
-        for (const auto Keyword : When.NotActorKeywords)
-            Add("actor does not have keyword " + FormText(Keyword), [&](Conditions& One) { One.NotActorKeywords = { Keyword }; });
-
-        if (!When.LoadedAmmo.empty())
-            Add("currentLoadedAmmo " + ComparisonText(When.LoadedAmmo), [&](Conditions& One) { One.LoadedAmmo = When.LoadedAmmo; });
-
-        if (!When.MagazinePercent.empty())
-            Add("magazinePercent " + ComparisonText(When.MagazinePercent), [&](Conditions& One) { One.MagazinePercent = When.MagazinePercent; });
-
-        if (!When.ReserveAmmo.empty())
-            Add("reserveAmmo " + ComparisonText(When.ReserveAmmo), [&](Conditions& One) { One.ReserveAmmo = When.ReserveAmmo; });
-
-        if (!When.AmmoTypes.empty())
-        {
-            std::string Names;
-
-            for (const auto Ammo : When.AmmoTypes)
-                Names += (Names.empty() ? "" : ", ") + FormText(Ammo);
-
-            Add("ammoTypes " + Names, [&](Conditions& One) { One.AmmoTypes = When.AmmoTypes; });
-        }
-
-        if (When.Automatic)
-            Add(*When.Automatic ? "fireMode: automatic"s : "fireMode: semiAutomatic"s, [&](Conditions& One) { One.Automatic = When.Automatic; });
-
-        AddFlag("isAiming", When.Aiming, &Conditions::Aiming);
-        AddFlag("isSprinting", When.Sprinting, &Conditions::Sprinting);
-        AddFlag("isTacticalSprinting", When.TacticalSprinting, &Conditions::TacticalSprinting);
-        AddFlag("isSliding", When.Sliding, &Conditions::Sliding);
-        AddFlag("isSneaking", When.Sneaking, &Conditions::Sneaking);
-        AddFlag("isMoving", When.Moving, &Conditions::Moving);
-        AddFlag("isJumping", When.Jumping, &Conditions::Jumping);
-        AddFlag("isSwimming", When.Swimming, &Conditions::Swimming);
-        AddFlag("isInCombat", When.InCombat, &Conditions::InCombat);
-
-        if (When.Directions)
-            Add("movementDirection " + DirectionText(When.Directions), [&](Conditions& One) { One.Directions = When.Directions; });
-
-        for (const auto& Check : When.Perks)
-            Add(std::format("has perk {} (rank {} or more)", FormText(Check.Perk), Check.MinimumRank), [&](Conditions& One) { One.Perks = { Check }; });
-
-        for (const auto Effect : When.MagicEffects)
-            Add("has magic effect " + FormText(Effect), [&](Conditions& One) { One.MagicEffects = { Effect }; });
-
-        for (const auto& Check : When.ActorValues)
-            Add(std::format("actor value {} {}", FormText(Check.Value), ComparisonText(Check.Checks)), [&](Conditions& One) { One.ActorValues = { Check }; });
-
-        for (const auto& Check : When.GraphVariables)
-        {
-            const auto Test = Check.IsTrue ? std::format("is {}", *Check.IsTrue) : ComparisonText(Check.Checks);
-
-            Add(std::format("graph variable {} {}", Check.Name.c_str(), Test), [&](Conditions& One) { One.GraphVariables = { Check }; });
-        }
-
-        for (const auto Form : When.ConditionForms)
-            Add("matchesConditionsOf " + FormText(Form), [&](Conditions& One) { One.ConditionForms = { Form }; });
-
-        if (!When.AnyOf.empty())
-        {
-            const bool Any = std::ranges::any_of(When.AnyOf, [&](const Conditions& Block) { return Holds(Block, Actor, Weapon); });
-
-            Out.push_back({ .Label = "anyOf (one block must pass)", .Holds = Any, .Depth = Depth });
-
-            for (std::size_t i = 0; i < When.AnyOf.size(); ++i)
-            {
-                Out.push_back({ .Label = std::format("block {}", i + 1), .Holds = Holds(When.AnyOf[i], Actor, Weapon), .Depth = Depth + 1 });
-                ExplainInto(When.AnyOf[i], Actor, Weapon, Depth + 2, Out);
-            }
-        }
-
-        if (!When.NoneOf.empty())
-        {
-            const bool None = std::ranges::none_of(When.NoneOf, [&](const Conditions& Block) { return Holds(Block, Actor, Weapon); });
-
-            Out.push_back({ .Label = "noneOf (no block may pass)", .Holds = None, .Depth = Depth });
-
-            for (std::size_t i = 0; i < When.NoneOf.size(); ++i)
-            {
-                Out.push_back({ .Label = std::format("block {} (if it passes, the rule fails)", i + 1), .Holds = Holds(When.NoneOf[i], Actor, Weapon), .Depth = Depth + 1 });
-                ExplainInto(When.NoneOf[i], Actor, Weapon, Depth + 2, Out);
-            }
-        }
     }
 
     struct GetBinding
@@ -1186,46 +700,6 @@ namespace AnimationReplacer
     bool Enabled()
     {
         return Ready.load(std::memory_order_acquire);
-    }
-
-    void Tick(RE::PlayerCharacter* Player)
-    {
-        if (!Player || !Ready.load(std::memory_order_acquire))
-            return;
-
-        for (std::size_t i = 0; i < Cached.Perks.size(); ++i)
-            Cached.PerkRanks[i].store(Player->GetPerkRank(const_cast<RE::BGSPerk*>(Cached.Perks[i])), std::memory_order_relaxed);
-
-        if (!Cached.Effects.empty())
-        {
-            std::vector<bool> Active(Cached.Effects.size(), false);
-
-            if (const auto List = Player->GetActiveEffectList())
-            {
-                for (const auto& Effect : List->data)
-                {
-                    if (!Effect || !Effect->effect || !Effect->effect->effectSetting ||
-                        Effect->flags.any(RE::ActiveEffect::Flags::kInactive, RE::ActiveEffect::Flags::kDispelled))
-                        continue;
-
-                    if (const auto Found = Cached.Index.find(Effect->effect->effectSetting); Found != Cached.Index.end() && Found->second < Active.size() &&
-                                                                                             Cached.Effects[Found->second] == Effect->effect->effectSetting)
-                        Active[Found->second] = true;
-                }
-            }
-
-            for (std::size_t i = 0; i < Active.size(); ++i)
-                Cached.EffectsActive[i].store(Active[i], std::memory_order_relaxed);
-        }
-
-        for (std::size_t i = 0; i < Cached.Forms.size(); ++i)
-        {
-            const auto Conditions = WeaponConfig::ConditionsOf(Cached.Forms[i]);
-            Cached.FormsPass[i].store(Conditions && Conditions->IsTrue(Player, Player), std::memory_order_relaxed);
-        }
-
-        if (Cached.WantsReserve)
-            Cached.Reserve.store(ReserveOf(Player), std::memory_order_relaxed);
     }
 
     bool TrackingLoops()
@@ -1470,8 +944,8 @@ namespace AnimationReplacer
 
         const auto& Rule = Rules[RuleIndex];
 
-        Result.Holds = Holds(Rule.When, *Player, Weapon);
-        ExplainInto(Rule.When, *Player, Weapon, 0, Result.Lines);
+        Result.Holds = Conditions::Holds(Rule.When, *Player, Weapon);
+        Conditions::Explain(Rule.When, *Player, Weapon, Result.Lines);
 
         if (Rule.Chance)
             Result.Lines.push_back({ .Label = std::format("chance {:g}% (rolled each time the clip starts)", *Rule.Chance) });

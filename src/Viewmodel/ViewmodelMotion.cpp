@@ -13,19 +13,11 @@
 */
 
 #include "ViewmodelMotion.h"
+#include "Core/HavokPose.h"
 
 namespace
 {
     using namespace ViewmodelMath;
-
-    constexpr std::ptrdiff_t GraphCharacter = 0x1C8;
-    constexpr std::ptrdiff_t TracksCount = 0x04;
-    constexpr std::ptrdiff_t PoseHeader = 0x30;
-    constexpr std::ptrdiff_t HeaderNumData = 0x02;
-    constexpr std::ptrdiff_t HeaderDataOffset = 0x04;
-    constexpr std::ptrdiff_t HeaderOnFraction = 0x08;
-    constexpr std::ptrdiff_t HeaderFlags = 0x0C;
-    constexpr std::uint8_t   HeaderFlagNotPose = 0x10;
 
     constexpr std::size_t COM = 1;
     constexpr std::size_t Camera = 78;
@@ -41,27 +33,13 @@ namespace
 
     constexpr std::array<Limit, static_cast<std::size_t>(ViewmodelMotion::Layer::Count)> Limits{ { { 9.0f, 24.0f }, { 60.0f, 150.0f }, { 10.0f, 25.0f } } };
 
-    struct alignas(16) QsTransform
-    {
-        float Translation[4];
-        float Rotation[4];
-        float Scale[4];
-    };
-    static_assert(sizeof(QsTransform) == 0x30);
-
     std::array<Motion, static_cast<std::size_t>(ViewmodelMotion::Layer::Count)> Layers{};
 
     std::atomic<const void*> MovedCharacter{ nullptr };
     std::mutex               Lock;
     Transform                Moved;
 
-    template <class T>
-    [[nodiscard]] T Read(const void* Base, std::ptrdiff_t Offset)
-    {
-        return *reinterpret_cast<const T*>(reinterpret_cast<std::uintptr_t>(Base) + Offset);
-    }
-
-    [[nodiscard]] Transform FromQs(const QsTransform& A)
+    [[nodiscard]] Transform FromQs(const HavokPose::QsTransform& A)
     {
         return { { A.Translation[0], A.Translation[1], A.Translation[2] }, { A.Rotation[0], A.Rotation[1], A.Rotation[2], A.Rotation[3] } };
     }
@@ -78,19 +56,6 @@ namespace
         const auto IsFinite = [](float Value) { return std::isfinite(Value); };
 
         return std::ranges::all_of(One.Translation, IsFinite) && std::ranges::all_of(One.Degrees, IsFinite);
-    }
-
-    [[nodiscard]] const void* FirstPersonCharacter(RE::PlayerCharacter* Player)
-    {
-        RE::BSTSmartPointer<RE::BSAnimationGraphManager> Manager;
-
-        if (!Player || Player->Is3rdPersonVisible() || !Player->GetAnimationGraphManagerImpl(Manager) || !Manager ||
-            Manager->activeGraph >= Manager->graph.size())
-            return nullptr;
-
-        const auto Graph = Manager->graph[Manager->activeGraph].get();
-
-        return Graph ? reinterpret_cast<const std::byte*>(Graph) + GraphCharacter : nullptr;
     }
 }
 
@@ -115,7 +80,8 @@ namespace ViewmodelMotion
             }
         }
 
-        const auto Character = Still(Total) || !Finite(Total) ? nullptr : FirstPersonCharacter(Player);
+        const bool FirstPerson = Player && !Player->Is3rdPersonVisible();
+        const auto Character = !FirstPerson || Still(Total) || !Finite(Total) ? nullptr : HavokPose::ActiveCharacter(Player);
 
         if (Character)
         {
@@ -131,19 +97,12 @@ namespace ViewmodelMotion
         if (Character != MovedCharacter.load(std::memory_order_relaxed))
             return;
 
-        const auto Tracks = Read<std::byte*>(Output, 0);
+        const auto Pose = HavokPose::Bones(Output);
 
-        if (!Tracks || Read<std::int32_t>(Tracks, TracksCount) < 3)
+        if (Pose.size() <= Camera)
             return;
 
-        const auto Header = Tracks + PoseHeader;
-
-        if (Read<float>(Header, HeaderOnFraction) <= 0.0f || (Read<std::uint8_t>(Header, HeaderFlags) & HeaderFlagNotPose) != 0 ||
-            Read<std::int16_t>(Header, HeaderNumData) <= static_cast<std::int16_t>(Camera))
-            return;
-
-        const auto Pose = reinterpret_cast<QsTransform*>(Tracks + Read<std::int16_t>(Header, HeaderDataOffset));
-        Transform  Applied;
+        Transform Applied;
 
         {
             const std::scoped_lock Guard{ Lock };

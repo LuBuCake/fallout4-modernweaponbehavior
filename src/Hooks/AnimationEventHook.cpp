@@ -17,6 +17,7 @@
 #include "Magic/MagicAnnotations.h"
 #include "Arm/ArmAnimations.h"
 #include "Fire/AmmoFire.h"
+#include "Fire/ChargeState.h"
 #include "Fire/FusionCharge.h"
 #include "Reload/BoltChargeResync.h"
 #include "Reload/BulletInChamber.h"
@@ -28,7 +29,7 @@
 #include "Sprint/SprintFire.h"
 #include "Sprint/SprintTransitions.h"
 #include "Weapon/EquipCut.h"
-#include "Weapon/FireMode.h"
+#include "Weapon/WeaponMode.h"
 #include "Weapon/ScopeSway.h"
 #include "Weapon/SlideLock.h"
 #include "Weapon/WeaponGraphSights.h"
@@ -106,6 +107,7 @@ namespace
             SprintFire::OnAnimationEvent(Event);
             SlideLock::OnAnimationEvent(Event.tag);
             FusionCharge::OnAnimationEvent(Event, EventSource);
+            ChargeState::OnAnimationEvent(Event);
             AmmoFire::OnAnimationEvent(SinkOwner(This), Event);
             MagicAnnotations::OnAnimationEvent(SinkOwner(This), Event);
 
@@ -115,7 +117,7 @@ namespace
                 Original(This, Unload, EventSource);
             }
 
-            FireMode::OnAnimationEvent(Event.tag);
+            WeaponMode::OnAnimationEvent(Event.tag);
             BulletInChamber::OnAnimationEvent(Event.tag);
             DropUnspentAmmo::OnAnimationEvent(Event.tag);
             BoltChargeResync::OnAnimationEvent(Event.tag);

@@ -16,7 +16,8 @@ For your weapon mods, enabled through JSON files:
 * Sighted reloads, just like COD and similar games do it.
 * Custom animations for starting and stopping a sprint, equipping a weapon while sprinting, entering and leaving ADS, sliding and firing the last round.
 * Weapon inspection, ammo check and special attack animations that can be called from Papyrus. The inspection also works with melee weapons.
-* Slide lock and fire mode switch. Both can lock the weapon's bones into a certain position.
+* Weapon mode switch. A weapon can go through as many modes as its author wants without being drawn again, each one with its own weapon mods and conditions.
+* Slide lock. It locks the weapon's bones into a certain position when the magazine is empty.
 * Realtime animation replacement based on a set of conditions, similar to Skyrim's Open Animation Replacer.
 * Overpenetration, ricochets, hitscan projectiles and a reload that gets faster the emptier the magazine is.
 
@@ -24,7 +25,7 @@ For any animation:
 
 * Annotations to fire any ammo, use any ALCH item, cast a spell or add/remove a single round from the magazine.
 * Custom IDLE animations applied to only your left or right arm, without removing your weapon from the screen.
-* Papyrus functions to load more rounds (`MWB.LoadRounds`) and to send an event to the weapon's own behavior (`MWB.NotifyWeaponGraph`).
+* A Papyrus function to load more rounds (`MWB.LoadRounds`).
 
 For every weapon, enabled/disabled at any time through the [Dear Modding UI](https://github.com/Dear-Modding-FO4/DearModdingUI) menu:
 
@@ -38,6 +39,7 @@ For every weapon, enabled/disabled at any time through the [Dear Modding UI](htt
 * Shorter collision while crouched, so you can get through low obstacles.
 * Weapon inertia in first person, which makes your weapon lag behind or move ahead when you look around, move, jump and land.
 * Wall proximity in first person, which pulls your weapon back when you get too close to walls and objects.
+* Lean to the left and to the right with hotkeys, or automatically while aiming, in first person, third person and Power Armor.
 * Hit reactions in first person, which push your weapon away from the direction of the hits you take.
 * Options to reduce or disable the movement that the vanilla weapons already do in first person, and the automatic lowering near objects.
 * Exclusions that remove features from the weapons or keywords you choose.
@@ -116,7 +118,7 @@ src/
   Hooks/       animation events, attack button, graph manager events, graph notify, clip generators, graph generate, idle start, input, queued events, subgraph animations, animation update
   Magic/       MWB_UseAlchemyItem and MWB_CastSpell annotations
   Melee/       hold to block
-  Movement/    the shorter collision while crouching
+  Movement/    the shorter collision while crouching, lean
   Panel/       the Dear Modding UI menu (translatable texts): settings, features, exclusions, changelog, weapon in hand, Animation Replacer, log and debug overlay
   Papyrus/     native functions of the MWB script
   Projectiles/ overpenetration, ricochet and projectiles that hit at once
@@ -124,8 +126,12 @@ src/
   Settings/    MWB.ini and MWB_Custom.ini (with a one time import of the old MCM settings)
   Sprint/      sprint transitions, third person sprint camera, firing while sprinting, tactical sprint and slide
   Viewmodel/   the first person weapon inertia, wall proximity and hit reactions
-  Weapon/      the draw cut by actions, fire mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes), events sent to the weapon's own behavior and the weapon's zoom matching the world's
+  Weapon/      the draw cut by actions, weapon mode switch and pose, slide lock, weapon bones, scope sway, aim down sight, sighted fire jiggle, full equip, last shot clips, lowering and raising the weapon, aiming right after a save loads, the weapon graph's sights (See Through Scopes), events sent to the weapon's own behavior and the weapon's zoom matching the world's
 ```
+
+## Credits
+
+* Wushen, whose [fork](https://github.com/wushen233/fallout4-modernweaponbehavior) came up with the idea of swapping weapon mods in the player's hands without drawing the weapon again and keeping the rounds in the magazine.
 
 ## License
 

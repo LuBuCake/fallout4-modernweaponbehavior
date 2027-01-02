@@ -17,4 +17,6 @@
 namespace WeaponGraphEvent
 {
     void Send(const RE::BSFixedString& Tag);
+
+    [[nodiscard]] std::vector<std::uint64_t> Graphs(RE::PlayerCharacter* Player);
 }

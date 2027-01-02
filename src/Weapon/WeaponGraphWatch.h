@@ -14,18 +14,8 @@
 
 #pragma once
 
-namespace FireMode
+namespace WeaponGraphWatch
 {
-    void Initialize();
-
-    [[nodiscard]] bool Refuse(const RE::BSFixedString& Event);
-
-    [[nodiscard]] std::optional<bool> SwitchWithoutAnimation();
-
-    void OnEventSent(const RE::BSFixedString& Event, bool Accepted);
-
-    void OnAnimationEvent(const RE::BSFixedString& Tag);
-
     void Tick(RE::PlayerCharacter* Player);
 
     void Reset();

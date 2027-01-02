@@ -126,11 +126,11 @@ namespace ViewmodelMath
         Front.Velocity *= Strongest / After;
     }
 
-    [[nodiscard]] inline Motion NearWall(float Overlap, float PullBack, const Vector& Tilt)
+    [[nodiscard]] inline Motion NearWall(float Overlap, float PullBack, float AlreadyBack, const Vector& Tilt)
     {
         constexpr float TiltRange = 20.0f;
         const float     Closeness = std::tanh(Overlap / TiltRange);
-        const float     Pulled = PullBack > 0.0f ? PullBack * std::tanh(Overlap / PullBack) : 0.0f;
+        const float     Pulled = PullBack > 0.0f ? PullBack * (std::max)(std::tanh(Overlap / PullBack), AlreadyBack) : 0.0f;
         const float     Tilted = Closeness * Closeness;
 
         return { { 0.0f, -Pulled, 0.0f }, { Tilt[0] * Tilted, Tilt[1] * Tilted, Tilt[2] * Tilted } };

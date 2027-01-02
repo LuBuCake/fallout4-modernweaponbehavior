@@ -154,7 +154,7 @@ namespace EquipCut
         for (const auto Name : { "MWB_CombatEnter"sv, "BeginWeaponSheathe"sv, "weaponInstantDown"sv, "weapUnequip"sv })
             LeaveTags.emplace_back(Name);
 
-        for (const auto Name : { "MWB_Inspect"sv, "MWB_AmmoCheck"sv, "MWB_SpecialAttack"sv, "MWB_SwitchFireModeStart"sv })
+        for (const auto Name : { "MWB_Inspect"sv, "MWB_AmmoCheck"sv, "MWB_SpecialAttack"sv, "MWB_SwitchWeaponModeStart"sv })
             ActionEvents.emplace_back(Name);
 
         CutEvent = RE::BSFixedString{ "MWB_EquipCut" };

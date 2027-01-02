@@ -15,7 +15,9 @@
 #include "ViewmodelWalls.h"
 #include "Config/WeaponConfig.h"
 #include "Core/EquippedWeapon.h"
+#include "Core/SolidRay.h"
 #include "Settings/Settings.h"
+#include "Sprint/Slide.h"
 #include "Viewmodel/ViewmodelMotion.h"
 #include "Viewmodel/ViewmodelSituation.h"
 
@@ -23,16 +25,7 @@ namespace
 {
     using ViewmodelMath::Spring;
 
-    constexpr std::array SolidLayers{ RE::COL_LAYER::kStatic, RE::COL_LAYER::kAnimStatic, RE::COL_LAYER::kTransparent, RE::COL_LAYER::kTrees, RE::COL_LAYER::kProps,
-        RE::COL_LAYER::kTerrain, RE::COL_LAYER::kTrap, RE::COL_LAYER::kGround, RE::COL_LAYER::kDebrisLarge, RE::COL_LAYER::kClutterLarge };
-
-    constexpr std::ptrdiff_t PickFilterInfoOffset = 0x0C;
-    constexpr std::ptrdiff_t BodyFilterInfoOffset = 0x44;
-    constexpr std::uint32_t  LayerBits = 0x7F;
-
-    constexpr std::size_t RayPasses = 8;
-    constexpr float       RayStep = 0.5f;
-    constexpr float       FarthestCamera = 400.0f;
+    constexpr float FarthestCamera = 400.0f;
 
     constexpr std::array<std::pair<float, float>, 3> RayEnds{ { { 0.0f, 0.0f }, { 8.0f, -8.0f }, { 8.0f, 0.0f } } };
 
@@ -45,10 +38,12 @@ namespace
     constexpr float SmoothFrequency = 6.0f;
     constexpr float Damping = 0.9f;
     constexpr float AmountSeconds = 0.08f;
+    constexpr float CrouchSeconds = 0.15f;
     constexpr float MaximumDelta = 0.1f;
 
     Spring Overlap;
     float  Amount{ 0.0f };
+    float  Crouched{ 0.0f };
     bool   Running{ false };
     bool   WasNear{ false };
 
@@ -60,12 +55,6 @@ namespace
     float                            SinceMeasure{ 0.0f };
 
     std::optional<WeaponConfig::WallProximityRule> Rule;
-
-    template <class T>
-    [[nodiscard]] T& At(const void* Object, std::ptrdiff_t Offset)
-    {
-        return *reinterpret_cast<T*>(reinterpret_cast<std::uintptr_t>(Object) + Offset);
-    }
 
     [[nodiscard]] std::optional<float> MeasureLength(const RE::PlayerCharacter* Player, const Core::EquippedWeapon& Weapon)
     {
@@ -130,41 +119,6 @@ namespace
                 !Rule ? "is excluded"s : std::format("is {:.1f} units long ({})", Length, Rule->Length ? "JSON" : Measured ? "measured" : "no muzzle found"));
     }
 
-    [[nodiscard]] bool Solid(const RE::hknpBody* Body)
-    {
-        const auto Layer = Body ? At<std::uint32_t>(Body, BodyFilterInfoOffset) & LayerBits : 0u;
-
-        return std::ranges::any_of(SolidLayers, [Layer](RE::COL_LAYER Each) { return static_cast<std::uint32_t>(Each) == Layer; });
-    }
-
-    [[nodiscard]] float FreeFraction(RE::TESObjectCELL* Cell, const RE::NiPoint3& From, const RE::NiPoint3& To, float RayLength)
-    {
-        const auto Way = To - From;
-        float      Start = 0.0f;
-
-        for (std::size_t Pass = 0; Pass < RayPasses && Start < 1.0f; ++Pass)
-        {
-            RE::bhkPickData Pick;
-
-            Pick.SetStartEnd(From + Way * Start, To);
-            At<std::uint32_t>(std::addressof(Pick), PickFilterInfoOffset) = static_cast<std::uint32_t>(RE::COL_LAYER::kCharController);
-
-            (void)Cell->Pick(Pick);
-
-            if (!Pick.HasHit())
-                return 1.0f;
-
-            const float Hit = Start + (1.0f - Start) * Pick.GetHitFraction();
-
-            if (Solid(Pick.GetBody()))
-                return Hit;
-
-            Start = Hit + RayStep / RayLength;
-        }
-
-        return 1.0f;
-    }
-
     [[nodiscard]] float MeasureOverlap(RE::PlayerCharacter* Player)
     {
         const auto Cell = Player->GetParentCell();
@@ -193,7 +147,7 @@ namespace
         float Free = 1.0f;
 
         for (const auto& [Side, Height] : RayEnds)
-            Free = (std::min)(Free, FreeFraction(Cell, Eye, Eye + Ahead * Reach + Right * Side + Up * Height, Reach));
+            Free = (std::min)(Free, SolidRay::FreeFraction(Cell, Eye, Eye + Ahead * Reach + Right * Side + Up * Height));
 
         return Reach * (1.0f - Free);
     }
@@ -257,11 +211,14 @@ namespace ViewmodelWalls
         const float WantedNow = WantedAmount(Player);
         Amount += (WantedNow - Amount) * (1.0f - std::exp(-Delta / AmountSeconds));
 
+        const float CrouchedNow = Player->IsSneaking() && !Slide::Active() ? Settings::WallProximityCrouched() : 0.0f;
+        Crouched += (CrouchedNow - Crouched) * (1.0f - std::exp(-Delta / CrouchSeconds));
+
         const float Wanted = WantedNow > 0.0f ? MeasureOverlap(Player) : 0.0f;
         LogNear(Wanted);
         Overlap.Step(Wanted, std::lerp(QuickFrequency, SmoothFrequency, Settings::WallProximitySmoothness()), Damping, Delta);
 
-        ViewmodelMotion::Set(ViewmodelMotion::Layer::Walls, ViewmodelMath::NearWall((std::max)(Overlap.Position, 0.0f) * Amount, Settings::WallProximityPullBack(),
+        ViewmodelMotion::Set(ViewmodelMotion::Layer::Walls, ViewmodelMath::NearWall((std::max)(Overlap.Position, 0.0f) * Amount, Settings::WallProximityPullBack(), Crouched * Amount,
             { Settings::WallProximityRaise(), Settings::WallProximityTilt(), -Settings::WallProximityTurn() }));
     }
 
@@ -269,6 +226,7 @@ namespace ViewmodelWalls
     {
         Overlap = {};
         Amount = 0.0f;
+        Crouched = 0.0f;
         Running = false;
         WasNear = false;
         SeenWeapon = false;

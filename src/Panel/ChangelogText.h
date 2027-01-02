@@ -22,7 +22,16 @@ namespace Panel::ChangelogText
         std::string_view Change;
     };
 
-    inline constexpr std::array<Entry, 131> Entries{ {
+    inline constexpr std::array<Entry, 140> Entries{ {
+        { "3.6", "Added a new weapon mode switch feature. Your weapon can now change how it works with the press of a key, like going from an assault rifle to a charged weapon, without being drawn again. It works in first person, third person and Power Armor, and it's up to each weapon mod to support it." },
+        { "3.6", "Added the \"blockReload\" and \"weaponGraphEvents\" options for weapon authors. The first one stops a weapon from being reloaded, and the second one sends events to the weapon's own behavior based on a set of conditions." },
+        { "3.6", "Added a new \"globals\" condition to the Animation Replacer, which checks the value of global variables." },
+        { "3.6", "Added the \"MWB.SwitchWeaponMode\" and \"MWB.SetLoadedRounds\" Papyrus functions." },
+        { "3.6", "Added a new lean feature, OFF by default. You can lean to the left and to the right with hotkeys in first person, third person and Power Armor, and there is an option to lean automatically while aiming. It replaces the vanilla lean while it's on." },
+        { "3.6", "Added a new option to the wall proximity feature that keeps your weapon further back while crouched." },
+        { "3.6", "Removed the fire mode switch feature since the weapon mode switch replaces it. Weapons that had their fire mode changed will go back to their original one." },
+        { "3.6", "Removed the \"MWB.NotifyWeaponGraph\" Papyrus function since the vanilla \"PlaySubGraphAnimation\" does the same thing." },
+        { "3.6", "Fixed an issue which caused the firing VFX events tied to the weaponFire annotation to play twice when shooting while sneaking and aiming in third person." },
         { "3.5", "Added a new weapon inertia feature for first person, OFF by default. Your weapon lags behind or moves ahead when you look around, move, jump and land, and you can configure each part of it." },
         { "3.5", "Added a new wall proximity feature for first person, OFF by default. Your weapon pulls back when you get too close to walls and objects." },
         { "3.5", "Added a new hit reaction feature for first person, OFF by default. Your weapon is pushed away from the direction of the hits you take, and you can configure each part of it." },

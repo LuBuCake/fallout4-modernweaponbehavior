@@ -24,8 +24,6 @@ namespace Settings
         DropUnspentAmmo,
         ManualReload,
         SlideLock,
-        FireModeSwitch,
-        FireModeEveryGun,
         WeaponHUD,
         AmmoCheckEveryGun,
         ThirdPersonSprintFOV,
@@ -97,6 +95,14 @@ namespace Settings
         VanillaCrouching,
         VanillaJumping,
         VanillaGunDown,
+        WallProximityCrouched,
+        Lean,
+        LeanToggle,
+        LeanAutomatic,
+        LeanReplacesVanilla,
+        LeanDistance,
+        LeanAngle,
+        LeanSmoothness,
 
         Count
     };
@@ -127,8 +133,6 @@ namespace Settings
 
     void Save();
 
-    [[nodiscard]] bool FireModeSwitchPending();
-
     [[nodiscard]] bool VerboseLog();
 
     [[nodiscard]] bool BulletInChamber();
@@ -140,10 +144,6 @@ namespace Settings
     [[nodiscard]] bool ManualReload();
 
     [[nodiscard]] bool SlideLock();
-
-    [[nodiscard]] bool FireModeSwitch();
-
-    [[nodiscard]] bool FireModeEveryGun();
 
     [[nodiscard]] bool WeaponHUD();
 
@@ -286,4 +286,20 @@ namespace Settings
     [[nodiscard]] float VanillaJumping();
 
     [[nodiscard]] bool VanillaGunDown();
+
+    [[nodiscard]] float WallProximityCrouched();
+
+    [[nodiscard]] bool Lean();
+
+    [[nodiscard]] bool LeanToggle();
+
+    [[nodiscard]] bool LeanAutomatic();
+
+    [[nodiscard]] bool LeanReplacesVanilla();
+
+    [[nodiscard]] float LeanDistance();
+
+    [[nodiscard]] float LeanAngle();
+
+    [[nodiscard]] float LeanSmoothness();
 }

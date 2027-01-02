@@ -15,9 +15,8 @@
 #include "Papyrus.h"
 #include "HUD/AmmoCheckDisplay.h"
 #include "Reload/ExtraRounds.h"
-#include "Weapon/FireMode.h"
+#include "Weapon/WeaponMode.h"
 #include "Weapon/LowerWeapon.h"
-#include "Weapon/WeaponGraphEvent.h"
 #include "Settings/Settings.h"
 
 #include <variant>
@@ -59,9 +58,9 @@ namespace
         return Send("MWB_ArmStop");
     }
 
-    bool SwitchFireModeNative(GlobalFunctionSelf)
+    bool SwitchWeaponModeNative(GlobalFunctionSelf)
     {
-        return Papyrus::SwitchFireMode();
+        return Papyrus::SwitchWeaponMode();
     }
 
     bool ToggleLowerWeaponNative(GlobalFunctionSelf)
@@ -75,10 +74,10 @@ namespace
             ExtraRounds::Load(static_cast<std::uint32_t>(Rounds));
     }
 
-    void NotifyWeaponGraph(GlobalFunctionSelf, RE::BSFixedString Event)
+    void SetLoadedRounds(GlobalFunctionSelf, std::int32_t Rounds)
     {
-        if (!Event.empty())
-            WeaponGraphEvent::Send(Event);
+        if (Rounds >= 0)
+            ExtraRounds::Set(static_cast<std::uint32_t>(Rounds));
     }
 }
 
@@ -90,7 +89,7 @@ namespace Papyrus
 
         if (!PapyrusInterface)
         {
-            REX::WARN("No F4SE Papyrus interface: MWB.Inspect, MWB.AmmoCheck, MWB.SpecialAttack, MWB.StopArmAnimation, MWB.SwitchFireMode, MWB.ToggleLowerWeapon, MWB.LoadRounds and MWB.NotifyWeaponGraph will not exist");
+            REX::WARN("No F4SE Papyrus interface: MWB.Inspect, MWB.AmmoCheck, MWB.SpecialAttack, MWB.StopArmAnimation, MWB.SwitchWeaponMode, MWB.ToggleLowerWeapon, MWB.LoadRounds and MWB.SetLoadedRounds will not exist");
             return;
         }
 
@@ -103,10 +102,10 @@ namespace Papyrus
             VM->BindNativeMethod(ScriptName, "AmmoCheck", AmmoCheckNative);
             VM->BindNativeMethod(ScriptName, "SpecialAttack", SpecialAttack);
             VM->BindNativeMethod(ScriptName, "StopArmAnimation", StopArmAnimation);
-            VM->BindNativeMethod(ScriptName, "SwitchFireMode", SwitchFireModeNative);
+            VM->BindNativeMethod(ScriptName, "SwitchWeaponMode", SwitchWeaponModeNative);
             VM->BindNativeMethod(ScriptName, "ToggleLowerWeapon", ToggleLowerWeaponNative);
             VM->BindNativeMethod(ScriptName, "LoadRounds", LoadRounds, true);
-            VM->BindNativeMethod(ScriptName, "NotifyWeaponGraph", NotifyWeaponGraph, true);
+            VM->BindNativeMethod(ScriptName, "SetLoadedRounds", SetLoadedRounds, true);
             REX::INFO("Papyrus functions registered on \"{}\"", ScriptName);
 
             return true;
@@ -126,12 +125,12 @@ namespace Papyrus
         return Send("MWB_AmmoCheck");
     }
 
-    bool SwitchFireMode()
+    bool SwitchWeaponMode()
     {
-        if (const auto Switched = FireMode::SwitchWithoutAnimation())
+        if (const auto Switched = WeaponMode::SwitchWithoutAnimation())
             return *Switched;
 
-        return Send("MWB_SwitchFireModeStart");
+        return Send("MWB_SwitchWeaponModeStart") || WeaponMode::SwitchWithoutTheState();
     }
 
     bool ToggleLowerWeapon()
